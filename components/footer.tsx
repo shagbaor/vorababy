@@ -36,9 +36,16 @@ export default function Footer() {
         </div>
 
         <div className="flex flex-col gap-6 sm:gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-emerald-300 text-xs sm:text-sm">
-            © 2026 Vorapicks. All rights reserved
-          </p>
+          <div className="flex flex-col gap-2">
+            <p className="text-emerald-300 text-xs sm:text-sm">
+              © 2026 Vorapicks Ltd. All rights reserved
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
+              <a href="/legal/acceptable-use" className="text-emerald-200 hover:text-white transition-colors">Acceptable Use</a>
+              <a href="/legal/delivery" className="text-emerald-200 hover:text-white transition-colors">Delivery Policy</a>
+              <a href="/legal/returns-refunds" className="text-emerald-200 hover:text-white transition-colors">Returns &amp; Refunds</a>
+            </div>
+          </div>
 
           <div className="flex items-center gap-3 sm:gap-4">
             <a
