@@ -35,8 +35,13 @@ if (!window._flutter) {
 }
 _flutter.buildConfig = {"engineRevision":"e4b8dca3f1b4ede4c30371002441c88c12187ed6","builds":[{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"},{}]};
 
+
+// Show the app as soon as it is ready, then remove the HTML loader.
 _flutter.loader.load({
-  serviceWorkerSettings: {
-    serviceWorkerVersion: "2399808385" /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */
-  }
+  onEntrypointLoaded: async function (engineInitializer) {
+    const appRunner = await engineInitializer.initializeEngine();
+    await appRunner.runApp();
+    const loader = document.getElementById('vp-loading');
+    if (loader) loader.remove();
+  },
 });

@@ -35,6 +35,13 @@
   <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAPMH0uZ17AENlzx_OVVIxMRyVVBvGhdWs"></script>
 </head>
 <body>
+  <!-- Shown while the app downloads; removed once it starts. -->
+  <style>
+    #vp-loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #fff; }
+    #vp-loading div { width: 24px; height: 24px; border: 2.4px solid #d6eadf; border-top-color: #0f3d2e; border-radius: 50%; animation: vp-spin .8s linear infinite; }
+    @keyframes vp-spin { to { transform: rotate(360deg); } }
+  </style>
+  <div id="vp-loading" aria-label="Loading Vorapicks"><div></div></div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
