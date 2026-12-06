@@ -70,11 +70,12 @@ export function Hero() {
               Become a Delivery Partner
             </ButtonLink>
           </div>
-          <p className="mt-5 text-sm text-gray-600">
-            {'Buyer, seller or rider? Already have an account? '}
+          <p className="mx-auto mt-5 max-w-xl text-sm text-gray-600">
+            {'Our Android and iOS apps are coming soon. You can already '}
             <a href={LINKS.webApp} className="font-semibold text-emerald-900 underline underline-offset-4 hover:text-emerald-700">
-              Log in
+              sign up or log in on the web
             </a>
+            {' as a buyer, merchant or rider.'}
           </p>
         </div>
       </section>
@@ -509,9 +510,15 @@ export function JoinPanels() {
             <h3 className="mb-6 text-2xl leading-tight font-bold text-balance text-white sm:text-4xl lg:text-5xl">
               Your favourite meals, groceries and fresh produce are <span className="text-amber-400">closer than ever.</span>
             </h3>
-            <ButtonLink href="/download" variant="white">
-              Get the App
-            </ButtonLink>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href={LINKS.webApp} variant="white">
+                Sign up on the web
+              </ButtonLink>
+              <ButtonLink href="/download" variant="ghost-light">
+                Get the App
+              </ButtonLink>
+            </div>
+            <p className="mt-4 text-sm text-emerald-100/80">Android and iOS apps coming soon.</p>
           </div>
           <div className="flex flex-1 items-center justify-center px-4 pb-8 md:py-8 md:pr-4">
             <div className="relative w-36 overflow-hidden rounded-3xl shadow-2xl sm:w-48 md:w-56">
@@ -603,8 +610,8 @@ export function AppButtons({ tone = 'dark', center }: { tone?: 'dark' | 'light';
       <a href={LINKS.webApp} className={cn(base, tone === 'dark' && 'bg-emerald-900 hover:bg-emerald-800')}>
         <ShoppingBag className="size-6" aria-hidden />
         <span>
-          <span className="block text-[11px] leading-none opacity-75">Available now</span>
-          <span className="block text-base leading-tight font-semibold">Use the web app</span>
+          <span className="block text-[11px] leading-none opacity-75">Available now on the web</span>
+          <span className="block text-base leading-tight font-semibold">Sign up or log in</span>
         </span>
       </a>
       {stores.map((s) =>
