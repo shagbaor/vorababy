@@ -48,7 +48,26 @@ export default function PrivacyPolicy() {
       </section>
 
       <section>
-        <h2>2. Why we use it</h2>
+        <h2>2. If you sign in with Google</h2>
+        <ul>
+          <li>
+            When you choose “Continue with Google”, we receive from Google only your name, email address and profile photo. We do not get your Google password
+            or access to your Gmail, contacts, Drive or any other Google data.
+          </li>
+          <li>
+            We use this information only to create and sign in to your Vorapicks account, show your name and photo in the app, and contact you about your
+            orders and account.
+          </li>
+          <li>
+            We do not sell it, use it for advertising, or share it with anyone except the service providers listed below that help us run Vorapicks. Our use
+            of information received from Google follows the Google API Services User Data Policy, including its Limited Use requirements.
+          </li>
+          <li>You can remove Vorapicks’ access at any time in your Google Account settings, and delete your Vorapicks account in the app.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Why we use it</h2>
         <ul>
           <li>To create your account and let you buy, sell or deliver.</li>
           <li>To take payments, split them to sellers, pay riders and make refunds.</li>
@@ -60,7 +79,7 @@ export default function PrivacyPolicy() {
       </section>
 
       <section>
-        <h2>3. Who we share it with</h2>
+        <h2>4. Who we share it with</h2>
         <ul>
           <li>
             <strong>Other users, only as needed for an order:</strong> sellers see your first name, items and delivery area; your rider sees your name, phone
@@ -78,7 +97,7 @@ export default function PrivacyPolicy() {
       </section>
 
       <section>
-        <h2>4. How long we keep it</h2>
+        <h2>5. How long we keep it</h2>
         <p>
           We keep your account data while your account is open. When you delete your account, we delete your profile, addresses, saved cards and devices. We
           keep order and payment records for as long as Nigerian tax and financial laws require, and verification records as long as needed to prevent fraud.
@@ -86,7 +105,7 @@ export default function PrivacyPolicy() {
       </section>
 
       <section>
-        <h2>5. Your rights</h2>
+        <h2>6. Your rights</h2>
         <p>
           You can ask to see, correct, export or delete your personal data, object to its use, or withdraw consent at any time, by emailing{' '}
           <a className={link} href={`mailto:${COMPANY.email}`}>
@@ -97,7 +116,7 @@ export default function PrivacyPolicy() {
       </section>
 
       <section>
-        <h2>6. Security</h2>
+        <h2>7. Security</h2>
         <p>
           Data is sent over encrypted connections and stored with access limited to the staff who need it. Payments are handled by Paystack, which is PCI DSS
           certified.
@@ -105,7 +124,7 @@ export default function PrivacyPolicy() {
       </section>
 
       <section>
-        <h2>7. Changes</h2>
+        <h2>8. Changes</h2>
         <p>
           We may update this policy; the date above shows the latest version. See also our <Link className={link} href="/legal/terms">Terms of Service</Link>.
         </p>
