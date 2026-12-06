@@ -7,14 +7,17 @@ import type { OrderDraft } from '@/lib/server/cart'
 import { notify } from '@/lib/server/notify'
 import { notifyNewOrders, readForPlacement, writeOrders, type PlacementContext } from '@/lib/server/orders'
 import { paystack, type Authorization, type Transaction } from '@/lib/server/paystack'
-import { loadWallets } from '@/lib/server/wallet'
+import { checkoutSplit, refundToBuyer } from '@/lib/server/settlement'
 
 // Card and bank-transfer payments through Paystack (payments/{reference}).
-// Nothing is placed or credited until Paystack confirms the money arrived,
-// either by webhook or when the app asks for the payment's status. Both paths
-// end in `finalizePayment`, which is safe to run more than once.
+// Checkout payments are split by Paystack at the point of payment: each
+// seller's share goes to their subaccount, the rest is Vorapicks' revenue
+// (see settlement.ts). Orders are placed once Paystack confirms the money
+// arrived, either by webhook or when the app asks for the payment's status.
+// Both paths end in `finalizePayment`, which is safe to run more than once.
 
-export type PaymentPurpose = 'checkout' | 'top_up' | 'card_check' | 'split_share'
+// top_up and split_share are no longer offered; late payments for them are refunded.
+export type PaymentPurpose = 'checkout' | 'card_check' | 'top_up' | 'split_share'
 export type PaymentMethod = 'card' | 'bank_transfer'
 
 export function newReference(prefix: string) {
@@ -38,10 +41,13 @@ type StartInput = {
 }
 
 export async function startPayment(input: StartInput) {
-  const reference = newReference(input.purpose === 'checkout' ? 'ORD' : input.purpose === 'top_up' ? 'TOP' : input.purpose === 'split_share' ? 'SPL' : 'CRD')
+  if (input.purpose !== 'checkout' && input.purpose !== 'card_check') throw new ApiError('conflict', 'This payment type is no longer available')
+  const reference = newReference(input.purpose === 'checkout' ? 'ORD' : 'CRD')
   const ref = db().collection('payments').doc(reference)
   const metadata = { uid: input.uid, purpose: input.purpose, reference }
+  const splitCode = input.checkout ? await checkoutSplit(input.checkout.drafts, reference, input.amountKobo) : undefined
   await ref.set({
+    splitCode: splitCode ?? null,
     uid: input.uid,
     purpose: input.purpose,
     method: input.method,
@@ -55,7 +61,7 @@ export async function startPayment(input: StartInput) {
 
   if (input.method === 'bank_transfer') {
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000)
-    const charge = await paystack.bankTransfer({ email: input.email, amountKobo: input.amountKobo, reference, metadata, expiresAt })
+    const charge = await paystack.bankTransfer({ email: input.email, amountKobo: input.amountKobo, reference, metadata, expiresAt, splitCode })
     return {
       status: 'pending' as const,
       reference,
@@ -70,7 +76,7 @@ export async function startPayment(input: StartInput) {
   if (input.savedCardId) {
     const card = await db().collection('users').doc(input.uid).collection('cards').doc(input.savedCardId).get()
     if (!card.exists) throw new ApiError('validation_failed', 'Card not found', { savedCardId: 'Choose a saved card' })
-    const charge = await paystack.chargeAuthorization({ email: input.email, amountKobo: input.amountKobo, reference, authorizationCode: card.get('authorizationCode'), metadata })
+    const charge = await paystack.chargeAuthorization({ email: input.email, amountKobo: input.amountKobo, reference, authorizationCode: card.get('authorizationCode'), metadata, splitCode })
     if (charge.status === 'success') return { ...(await finalizePayment(reference, charge)), reference }
     if (charge.status === 'failed') {
       await ref.update({ status: 'failed', failureReason: 'Card declined' })
@@ -79,7 +85,7 @@ export async function startPayment(input: StartInput) {
     return { status: 'pending' as const, reference, authorizationUrl: charge.authorization_url ?? null, accessCode: null }
   }
 
-  const init = await paystack.initialize({ email: input.email, amountKobo: input.amountKobo, reference, metadata, channels: ['card'] })
+  const init = await paystack.initialize({ email: input.email, amountKobo: input.amountKobo, reference, metadata, channels: ['card'], splitCode })
   return { status: 'pending' as const, reference, authorizationUrl: init.authorization_url, accessCode: init.access_code }
 }
 
@@ -127,45 +133,35 @@ export async function finalizePayment(reference: string, tx: Transaction) {
     if (p.purpose === 'checkout') {
       const prepared = await readForPlacement(t, p.checkout.drafts)
       if (prepared.shortages.length) {
-        // Sold out while paying: the money goes to the buyer's wallet instead.
-        const wallets = await loadWallets(t, [p.uid])
-        wallets.apply([{ uid: p.uid, amountKobo: p.amountKobo, kind: 'refund', description: `Refund: ${prepared.shortages.join(', ')} sold out`, reference }])
-        t.update(ref, { status: 'refunded_to_wallet', paystack: { channel: tx.channel }, completedAt: FieldValue.serverTimestamp() })
-        after = () => notify(p.uid, 'payment', 'Order not placed', `${prepared.shortages.join(', ')} sold out while you were paying. ₦${(p.amountKobo / 100).toLocaleString()} is in your wallet.`)
-        return { status: 'refunded_to_wallet', orderIds: [], already: false }
+        // Sold out while paying: the whole payment goes back to the buyer's card or account.
+        t.update(ref, { status: 'refunded', refundReason: 'sold_out', paystack: { channel: tx.channel }, completedAt: FieldValue.serverTimestamp() })
+        after = async () => {
+          await refundToBuyer(reference)
+          await notify(p.uid, 'payment', 'Order not placed', `${prepared.shortages.join(', ')} sold out while you were paying. ₦${(p.amountKobo / 100).toLocaleString()} is being refunded to your ${tx.channel === 'card' ? 'card' : 'account'}.`)
+        }
+        return { status: 'refunded', orderIds: [], already: false }
       }
-      const ids = writeOrders(t, prepared, p.checkout.drafts, { ...p.checkout.ctx, paymentMethod: p.method, paymentRef: reference })
+      const settlement = tx.split?.split_code || p.splitCode ? 'split' : 'none'
+      const ids = writeOrders(t, prepared, p.checkout.drafts, { ...p.checkout.ctx, paymentMethod: p.method, paymentRef: reference, settlement })
       // Bought items leave the cart.
       const bought = p.checkout.drafts.flatMap((d: OrderDraft) => d.lines.map((l) => l.productId))
       t.set(db().collection('carts').doc(p.uid), { items: Object.fromEntries(bought.map((id: string) => [id, FieldValue.delete()])), promoCode: null }, { merge: true })
-      t.update(ref, { status: 'success', orderIds: ids, paystack: { channel: tx.channel }, completedAt: FieldValue.serverTimestamp() })
+      t.update(ref, { status: 'success', orderIds: ids, paystack: { channel: tx.channel, splitCode: tx.split?.split_code ?? null }, completedAt: FieldValue.serverTimestamp() })
       after = () => notifyNewOrders(ids)
       return { status: 'success', orderIds: ids, already: false }
     }
 
-    if (p.purpose === 'top_up' || p.purpose === 'card_check') {
-      const wallets = await loadWallets(t, [p.uid])
-      wallets.apply([
-        {
-          uid: p.uid,
-          amountKobo: p.amountKobo,
-          kind: p.purpose === 'top_up' ? 'top_up' : 'card_check',
-          description: p.purpose === 'top_up' ? `Wallet top-up via ${tx.channel === 'bank_transfer' ? 'bank transfer' : 'card'}` : 'Card check (added to your wallet)',
-          reference,
-        },
-      ])
+    if (p.purpose === 'card_check') {
+      // The ₦50 card check is refunded straight away; the card stays saved.
       t.update(ref, { status: 'success', paystack: { channel: tx.channel }, completedAt: FieldValue.serverTimestamp() })
+      after = () => refundToBuyer(reference).catch((error) => console.error('Card check refund failed', reference, error))
       return { status: 'success', orderIds: [], already: false }
     }
 
-    if (p.purpose === 'split_share') {
-      const { settleSplitShare } = await import('@/lib/server/splits')
-      const out = await settleSplitShare(t, p, reference)
-      t.update(ref, { status: 'success', paystack: { channel: tx.channel }, completedAt: FieldValue.serverTimestamp() })
-      after = out.after
-      return { status: 'success', orderIds: out.orderIds, already: false }
-    }
-    throw new Error(`unknown payment purpose ${p.purpose}`)
+    // Wallet top-ups and split-the-bill shares are no longer offered.
+    t.update(ref, { status: 'refunded', refundReason: 'discontinued', paystack: { channel: tx.channel }, completedAt: FieldValue.serverTimestamp() })
+    after = () => refundToBuyer(reference).catch((error) => console.error('Refund failed', reference, error))
+    return { status: 'refunded', orderIds: [], already: false }
   })
 
   if (!result.already) {

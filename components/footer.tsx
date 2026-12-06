@@ -41,6 +41,9 @@ export default function Footer() {
               © 2026 Vorapicks Ltd. All rights reserved
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
+              <a href="/legal/terms" className="text-emerald-200 hover:text-white transition-colors">Terms of Service</a>
+              <a href="/legal/payments" className="text-emerald-200 hover:text-white transition-colors">Payments Policy</a>
+              <a href="/legal/privacy" className="text-emerald-200 hover:text-white transition-colors">Privacy Policy</a>
               <a href="/legal/acceptable-use" className="text-emerald-200 hover:text-white transition-colors">Acceptable Use</a>
               <a href="/legal/delivery" className="text-emerald-200 hover:text-white transition-colors">Delivery Policy</a>
               <a href="/legal/returns-refunds" className="text-emerald-200 hover:text-white transition-colors">Returns &amp; Refunds</a>

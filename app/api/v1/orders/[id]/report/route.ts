@@ -5,12 +5,13 @@ import { ApiError, handle, methodNotAllowed, ok } from '@/lib/api/response'
 import { db } from '@/lib/firebase/admin'
 import { notify } from '@/lib/server/notify'
 import { orderFor } from '@/lib/server/order-access'
+import { isPaid } from '@/lib/server/orders'
 import { useFile } from '@/lib/server/storage'
 
 export const dynamic = 'force-dynamic'
 
-// Report a problem: opens a dispute for the admin team. The payment stays in
-// escrow until an admin decides (refund the buyer or release to the seller).
+// Report a problem: opens a dispute for the admin team, who may refund the
+// buyer through Paystack.
 const REASONS = {
   wrong_items: 'Wrong items delivered',
   missing_items: 'Missing item in order',
@@ -31,9 +32,9 @@ export const POST = handle<{ params: Promise<{ id: string }> }>(async (request, 
   const body = await parseBody(request, schema)
   const order = await orderFor(user.uid, (await params).id, 'buyer')
   const o = order.data()!
-  if (o.escrowStatus !== 'held') throw new ApiError('conflict', 'Payment for this order is already settled. Contact support.')
+  if (!isPaid(o)) throw new ApiError('conflict', 'This order has already been refunded')
   if (o.disputeId) throw new ApiError('conflict', 'You have already reported this order')
-  if (!['out_for_delivery', 'delivered'].includes(o.status)) throw new ApiError('conflict', 'You can report a problem once the order is on its way')
+  if (!['out_for_delivery', 'delivered', 'completed'].includes(o.status)) throw new ApiError('conflict', 'You can report a problem once the order is on its way')
   const photos = await Promise.all((body.photoFileIds ?? []).map((id) => useFile(user.uid, id, ['chat_attachment', 'delivery_proof', 'product_photo'])))
 
   const disputeId = await db().runTransaction(async (tx) => {

@@ -11,7 +11,7 @@ export default function AcceptableUsePolicy() {
   return (
     <LegalPage
       title="Acceptable Use Policy"
-      updated="30 November 2026"
+      updated="6 December 2026"
       intro={
         <p>
           Vorapicks is an online marketplace operated by {COMPANY.name} where buyers order food, fresh produce and groceries from restaurants, farms and
@@ -36,7 +36,7 @@ export default function AcceptableUsePolicy() {
             Verification is checked against official records through our identity verification provider and reviewed by our team. We may ask for more
             documents, and we may refuse, suspend or close any account that fails or avoids verification.
           </li>
-          <li>Keep your login, one-time codes and withdrawal PIN secret. Vorapicks staff will never ask for them.</li>
+          <li>Keep your login and one-time codes secret. Vorapicks staff will never ask for them.</li>
         </ul>
       </section>
 
@@ -94,7 +94,7 @@ export default function AcceptableUsePolicy() {
           <li>place fake orders, write fake or paid reviews, or manipulate ratings;</li>
           <li>share, guess or falsely enter a handoff code, or confirm a delivery that did not happen;</li>
           <li>make fraudulent payments, abuse refunds or chargebacks, or use stolen cards or accounts;</li>
-          <li>use Vorapicks or its wallet to move money for any purpose other than genuine orders, including money laundering or fraud;</li>
+          <li>use Vorapicks payments for any purpose other than genuine orders, including money laundering or fraud;</li>
           <li>harass, threaten or discriminate against any buyer, seller, rider or staff member;</li>
           <li>impersonate anyone, or create accounts to get around a suspension;</li>
           <li>hack, scrape, overload or interfere with the app, website or payment systems.</li>
@@ -102,22 +102,21 @@ export default function AcceptableUsePolicy() {
       </section>
 
       <section>
-        <h2>7. Payments and wallets</h2>
+        <h2>7. Payments</h2>
         <ul>
-          <li>All payments for orders are made through Vorapicks, processed by Paystack, and held until the order is completed.</li>
+          <li>All payments for orders are made in the app by card or bank transfer and processed by Paystack.</li>
           <li>
-            In-app balances can only be used to pay for orders or, for sellers and riders, withdrawn to their own verified bank account. Balances cannot be
-            transferred to another user.
+            Each payment is split by Paystack at the moment it is made: the seller’s share goes directly to the seller’s verified bank account, and Vorapicks
+            receives its commission and the delivery and service fees. See our <Link className="text-emerald-700 underline" href="/legal/payments">Payments Policy</Link>.
           </li>
-          <li>With Split the Bill, each person pays their own share of one order; no money moves between users’ balances.</li>
+          <li>Vorapicks does not offer wallets or stored balances, and money cannot be sent between users.</li>
         </ul>
       </section>
 
       <section>
         <h2>8. Enforcement</h2>
         <p>
-          If we believe this policy has been broken, we may remove listings or reviews, cancel orders, hold payouts while we investigate, limit or suspend an
-          account, close it permanently, and report the matter to the police or other authorities. Where an account is suspended you can ask us to review the
+          If we believe this policy has been broken, we may remove listings or reviews, cancel and refund orders, limit or suspend an account, close it permanently, and report the matter to the police or other authorities. Where an account is suspended you can ask us to review the
           decision by contacting support.
         </p>
       </section>

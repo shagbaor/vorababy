@@ -11,7 +11,7 @@ export default function DeliveryPolicy() {
   return (
     <LegalPage
       title="Delivery Policy"
-      updated="30 November 2026"
+      updated="6 December 2026"
       intro={
         <p>
           This policy explains how orders placed on Vorapicks reach you. {COMPANY.name} is not a warehouse or fulfilment centre and holds no stock: each order
@@ -58,7 +58,11 @@ export default function DeliveryPolicy() {
         <ul>
           <li>The delivery fee depends on distance: ₦500 covers the first 3 km, then ₦100 for each extra kilometre.</li>
           <li>A service fee of ₦50 applies to each shop’s order.</li>
-          <li>All fees are shown in your order summary before you pay. Most of the delivery fee goes to the rider.</li>
+          <li>All fees are shown in your order summary before you pay.</li>
+          <li>
+            The delivery fee is paid to Vorapicks for its delivery service. Riders are independent contractors whom Vorapicks pays separately, from its own
+            funds, for each completed delivery.
+          </li>
         </ul>
       </section>
 
@@ -76,7 +80,7 @@ export default function DeliveryPolicy() {
           <li>Every order has a 4-digit handoff code. The rider must give the seller the code before collecting your order.</li>
           <li>
             When your order arrives, the rider tells you the code and you enter it in the app. <strong>Check your items before you enter the code</strong>:
-            entering it confirms you received the order and releases the payment to the seller and rider.
+            entering it confirms you received the order and completes it.
           </li>
           <li>For your security, after five incorrect attempts the order is locked and our support team is alerted.</li>
         </ul>
@@ -94,8 +98,8 @@ export default function DeliveryPolicy() {
       <section>
         <h2>8. Problems with a delivery</h2>
         <p>
-          If your order is late, incomplete, damaged or not delivered, use <strong>Report a problem</strong> on the order in the app. Your payment stays on hold
-          while we look into it. See the <Link className="text-emerald-700 underline" href="/legal/returns-refunds">Returns &amp; Refunds Policy</Link> for
+          If your order is late, incomplete, damaged or not delivered, use <strong>Report a problem</strong> on the order in the app and our team will look into
+          it. See the <Link className="text-emerald-700 underline" href="/legal/returns-refunds">Returns &amp; Refunds Policy</Link> for
           details.
         </p>
       </section>

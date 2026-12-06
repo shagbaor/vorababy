@@ -90,7 +90,6 @@ export async function presentMe(user: ApiUser) {
       verification: await presentVerification(p),
       shoppingMode: (p.shoppingMode as string | undefined) ?? 'all',
       notifications: { orderUpdates: true, promotions: true, news: false, sms: true, ...(p.notifications as object | undefined) },
-      walletBalanceKobo: p.walletBalanceKobo ?? 0,
       payoutAccount: presentPayout(p),
       createdAt: toIso(p.createdAt),
     },

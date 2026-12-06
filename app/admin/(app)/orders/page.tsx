@@ -21,8 +21,8 @@ export default function OrdersPage() {
   const count = (status: Order['status']) => orders.filter((o) => o.status === status).length
   const tabs = [
     { value: 'all' as const, label: 'All', count: orders.length },
-    { value: 'held' as const, label: 'Held', count: count('held') },
-    { value: 'released' as const, label: 'Released', count: count('released') },
+    { value: 'held' as const, label: 'In progress', count: count('held') },
+    { value: 'released' as const, label: 'Completed', count: count('released') },
     { value: 'disputed' as const, label: 'Dispute', count: count('disputed') },
   ]
 
@@ -33,7 +33,7 @@ export default function OrdersPage() {
 
   function release(order: Order) {
     dispatch({ type: 'order/release', id: order.id })
-    showToast(`Escrow for ${order.id} released to seller.`)
+    showToast(`${order.id} marked completed.`)
   }
 
   function refund(order: Order) {
@@ -88,7 +88,7 @@ export default function OrdersPage() {
             setResolving(null)
           }}
         >
-          Release Escrow to Seller
+          Close in Seller’s Favour
         </SheetButton>
         <SheetButton
           variant="outline"
@@ -105,8 +105,8 @@ export default function OrdersPage() {
 }
 
 const statusPill = {
-  held: <Pill tone="orange">Held</Pill>,
-  released: <Pill tone="green">Released</Pill>,
+  held: <Pill tone="orange">In progress</Pill>,
+  released: <Pill tone="green">Completed</Pill>,
   refunded: <Pill tone="grey">Refunded</Pill>,
   disputed: <Pill tone="red">Disputed</Pill>,
 }
@@ -166,7 +166,7 @@ function OrderCard({
           {settled ? (
             <p className="flex h-9 items-center justify-center gap-2 text-xs font-medium text-[#2e8b57]">
               <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} strokeWidth={2} />
-              {order.status === 'released' ? 'Settled' : 'Refunded to buyer'}
+              {order.status === 'released' ? 'Completed' : 'Refunded to buyer'}
             </p>
           ) : (
             <div className="flex gap-2">
@@ -192,7 +192,7 @@ function OrderCard({
                     onClick={onRelease}
                     className="h-9 flex-1 rounded-xl bg-[#0f3d2e] text-xs font-medium tracking-[0.06px] text-white transition-colors hover:bg-[#0b2f23]"
                   >
-                    Release to Seller
+                    Mark Completed
                   </button>
                 </>
               )}

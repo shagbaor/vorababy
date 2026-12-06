@@ -7,12 +7,13 @@ import type { OrderDraft } from '@/lib/server/cart'
 import { notify } from '@/lib/server/notify'
 import { notifyNewOrders, readForPlacement, writeOrders, type PlacementContext } from '@/lib/server/orders'
 import { getSettings } from '@/lib/server/settings'
-import { loadWallets } from '@/lib/server/wallet'
+import { refundToBuyer } from '@/lib/server/settlement'
 
 // Split the bill (splits/{id}). The organiser's cart is priced once; each
-// participant pays their share (wallet, card or bank transfer). When every
+// participant pays their share (card or bank transfer). When every
 // share is paid the orders are placed for the organiser. Declined shares move
-// to the organiser. Cancelled or expired splits refund paid shares to wallets.
+// to the organiser. Cancelled or expired splits refund paid shares through Paystack.
+// Split the Bill is switched off for new splits (see app/api/v1/splits/route.ts).
 
 export type Participant = {
   uid: string
@@ -119,72 +120,25 @@ export async function createSplit(caller: Caller, method: SplitDoc['method'], in
   return { id: ref.id, doc }
 }
 
-// Records a payment towards `uid`'s share inside a transaction; places the
-// orders when the split is fully paid. All reads happen before writes.
-export async function applySplitPayment(t: Transaction, splitId: string, uid: string, amountKobo: number, reference: string | null, fromWallet: boolean) {
-  const ref = db().collection('splits').doc(splitId)
-  const snapshot = await t.get(ref)
-  if (!snapshot.exists) throw new ApiError('not_found', 'Split not found')
-  const s = snapshot.data() as SplitDoc
-  const participant = s.participants.find((p) => p.uid === uid)
-  if (!participant) throw new ApiError('not_found', 'Split not found')
-
-  // Money arriving after the split closed goes to the payer's wallet.
-  if (s.status !== 'collecting') {
-    if (fromWallet) throw new ApiError('conflict', `This split is ${s.status}`)
-    const wallets = await loadWallets(t, [uid])
-    wallets.apply([{ uid, amountKobo, kind: 'refund', description: 'Split closed before your payment arrived', reference: reference ?? undefined }])
-    return { orderIds: [] as string[], after: null }
-  }
-
-  const participants = s.participants.map((p) => (p.uid === uid ? { ...p, paidKobo: p.paidKobo + amountKobo, status: p.paidKobo + amountKobo >= p.amountKobo ? ('paid' as const) : p.status } : p))
-  const paidKobo = s.paidKobo + amountKobo
-  const complete = participants.every((p) => p.status === 'declined' ? p.amountKobo === 0 : p.paidKobo >= p.amountKobo)
-
-  const prepared = complete ? await readForPlacement(t, s.checkout.drafts) : null
-  const wallets = await loadWallets(t, [...participants.map((p) => p.uid)])
-  if (fromWallet) wallets.apply([{ uid, amountKobo: -amountKobo, kind: 'split_share', description: `Your share of ${s.organiserName}'s split order` }])
-
-  if (!complete) {
-    t.update(ref, { participants, paidKobo })
-    return { orderIds: [] as string[], after: () => notify(s.organiserId, 'split_update', 'Split update', `${participant.name} paid their share.`, { splitId }) }
-  }
-  if (prepared!.shortages.length) {
-    wallets.apply(participants.filter((p) => p.paidKobo > 0).map((p) => ({ uid: p.uid, amountKobo: p.paidKobo, kind: 'refund' as const, description: `Split refund: ${prepared!.shortages.join(', ')} sold out` })))
-    t.update(ref, { participants, paidKobo, status: 'failed', failureReason: 'sold_out' })
-    return { orderIds: [] as string[], after: () => Promise.all(participants.map((p) => notify(p.uid, 'split_update', 'Split order not placed', `${prepared!.shortages.join(', ')} sold out. Your share is in your wallet.`, { splitId }))).then(() => undefined) }
-  }
-  const ids = writeOrders(t, prepared!, s.checkout.drafts, { ...s.checkout.ctx, paymentMethod: 'split', paymentRef: reference, splitId })
-  t.update(ref, { participants, paidKobo, status: 'placed', orderIds: ids, placedAt: FieldValue.serverTimestamp() })
-  // Like a normal checkout, the bought items leave the organiser's cart.
-  const bought = s.checkout.drafts.flatMap((d) => d.lines.map((l) => l.productId))
-  t.set(db().collection('carts').doc(s.organiserId), { items: Object.fromEntries(bought.map((id) => [id, FieldValue.delete()])), promoCode: null }, { merge: true })
-  return {
-    orderIds: ids,
-    after: async () => {
-      await notifyNewOrders(ids)
-      await Promise.all(participants.filter((p) => !p.isOrganiser).map((p) => notify(p.uid, 'split_update', 'Split order placed', `Everyone paid. ${s.organiserName}'s order is on its way.`, { splitId })))
-    },
-  }
-}
-
-// Called from finalizePayment for card / bank transfer shares.
-export async function settleSplitShare(t: Transaction, payment: FirebaseFirestore.DocumentData, reference: string) {
-  return applySplitPayment(t, payment.splitId, payment.uid, payment.amountKobo, reference, false)
-}
-
 export async function closeSplit(splitId: string, status: 'cancelled' | 'expired', reason: string) {
   const ref = db().collection('splits').doc(splitId)
   const s = await db().runTransaction(async (t) => {
     const snapshot = await t.get(ref)
     const split = snapshot.data() as SplitDoc | undefined
     if (!split || split.status !== 'collecting') throw new ApiError('conflict', 'This split is already closed')
-    const wallets = await loadWallets(t, split.participants.map((p) => p.uid))
-    wallets.apply(split.participants.filter((p) => p.paidKobo > 0).map((p) => ({ uid: p.uid, amountKobo: p.paidKobo, kind: 'refund' as const, description: `Split ${status}: share refunded` })))
     t.update(ref, { status, closedAt: FieldValue.serverTimestamp() })
     return split
   })
-  await Promise.all(s.participants.map((p) => notify(p.uid, 'split_update', `Split ${status}`, `${reason}${p.paidKobo > 0 ? ` ₦${(p.paidKobo / 100).toLocaleString()} is back in your wallet.` : ''}`, { splitId })))
+  // Shares paid by card or transfer go back through Paystack.
+  const paid = await db().collection('payments').where('splitId', '==', splitId).where('status', '==', 'success').get()
+  for (const payment of paid.docs) {
+    await refundToBuyer(payment.id).catch(async (error) => {
+      console.error('Split share refund failed', payment.id, error)
+      await payment.ref.update({ refundStatus: 'failed' })
+    })
+    await payment.ref.update({ status: 'refunded' })
+  }
+  await Promise.all(s.participants.map((p) => notify(p.uid, 'split_update', `Split ${status}`, `${reason}${p.paidKobo > 0 ? ` ₦${(p.paidKobo / 100).toLocaleString()} is being refunded to the card or account you paid with.` : ''}`, { splitId })))
 }
 
 export async function declineShare(splitId: string, uid: string) {

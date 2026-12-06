@@ -27,6 +27,8 @@ function fakeCall(method: string, path: string, body: Record<string, unknown> = 
   }
   if (path.startsWith('/bank')) return [{ name: 'Guaranty Trust Bank', code: '058', active: true }, { name: 'Access Bank', code: '044', active: true }]
   if (path === '/transferrecipient') return { recipient_code: 'RCP_fake' }
+  if (path.startsWith('/subaccount')) return { subaccount_code: 'ACCT_fake' }
+  if (path === '/split') return { split_code: `SPL_fake_${Date.now()}` }
   if (path === '/transfer') return { transfer_code: 'TRF_fake', status: 'pending' }
   if (path === '/refund') return { status: 'pending' }
   if (path === '/transaction/initialize') return { authorization_url: `https://checkout.paystack.com/fake/${ref}`, access_code: `fake_${ref}`, reference: ref }
@@ -36,7 +38,7 @@ function fakeCall(method: string, path: string, body: Record<string, unknown> = 
   throw new PaystackError(`fake: ${method} ${path} not handled`, 500)
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
   if (fake) return fakeCall(method, path, body as Record<string, unknown>) as T
   const response = await fetch(`${BASE}${path}`, {
     method,
@@ -83,12 +85,15 @@ export type Transaction = {
   channel: string
   authorization?: Authorization
   customer?: { email: string }
+  // Present when the payment was split with subaccounts.
+  split?: { split_code?: string } | null
+  subaccount?: { subaccount_code?: string } | null
 }
 
 export const PAYSTACK_CALLBACK_URL = 'https://vorapicks.com/paystack/done'
 
 export const paystack = {
-  initialize: (input: { email: string; amountKobo: number; reference: string; metadata: Record<string, unknown>; channels?: string[] }) =>
+  initialize: (input: { email: string; amountKobo: number; reference: string; metadata: Record<string, unknown>; channels?: string[]; splitCode?: string }) =>
     call<{ authorization_url: string; access_code: string; reference: string }>('POST', '/transaction/initialize', {
       email: input.email,
       amount: input.amountKobo,
@@ -96,13 +101,14 @@ export const paystack = {
       currency: 'NGN',
       metadata: input.metadata,
       channels: input.channels,
+      split_code: input.splitCode,
       // The app's in-app payment screen closes when Paystack sends the buyer here.
       callback_url: PAYSTACK_CALLBACK_URL,
     }),
 
   verify: (reference: string) => call<Transaction>('GET', `/transaction/verify/${encodeURIComponent(reference)}`),
 
-  chargeAuthorization: (input: { email: string; amountKobo: number; reference: string; authorizationCode: string; metadata: Record<string, unknown> }) =>
+  chargeAuthorization: (input: { email: string; amountKobo: number; reference: string; authorizationCode: string; metadata: Record<string, unknown>; splitCode?: string }) =>
     call<Transaction & { authorization_url?: string }>('POST', '/transaction/charge_authorization', {
       email: input.email,
       amount: input.amountKobo,
@@ -110,10 +116,11 @@ export const paystack = {
       authorization_code: input.authorizationCode,
       currency: 'NGN',
       metadata: input.metadata,
+      split_code: input.splitCode,
     }),
 
   // Pay with Transfer: a one-time account number for this payment.
-  bankTransfer: (input: { email: string; amountKobo: number; reference: string; metadata: Record<string, unknown>; expiresAt: Date }) =>
+  bankTransfer: (input: { email: string; amountKobo: number; reference: string; metadata: Record<string, unknown>; expiresAt: Date; splitCode?: string }) =>
     call<{ reference: string; status: string; display_text?: string; account_name?: string; account_number?: string; bank?: { name: string }; account_expires_at?: string }>(
       'POST',
       '/charge',
@@ -122,6 +129,7 @@ export const paystack = {
         amount: input.amountKobo,
         reference: input.reference,
         metadata: input.metadata,
+        split_code: input.splitCode,
         bank_transfer: { account_expires_at: input.expiresAt.toISOString() },
       },
     ),
@@ -138,6 +146,38 @@ export const paystack = {
       account_number: input.accountNumber,
       bank_code: input.bankCode,
       currency: 'NGN',
+    }),
+
+  // Sellers are Paystack subaccounts: their share of each order is settled by
+  // Paystack straight to their bank account.
+  createSubaccount: (input: { businessName: string; bankCode: string; accountNumber: string; percentageCharge: number; email?: string | null; uid: string }) =>
+    call<{ subaccount_code: string }>('POST', '/subaccount', {
+      business_name: input.businessName,
+      settlement_bank: input.bankCode,
+      account_number: input.accountNumber,
+      percentage_charge: input.percentageCharge,
+      primary_contact_email: input.email ?? undefined,
+      metadata: { uid: input.uid },
+    }),
+
+  updateSubaccount: (code: string, input: { businessName: string; bankCode: string; accountNumber: string; percentageCharge: number }) =>
+    call<{ subaccount_code: string }>('PUT', `/subaccount/${encodeURIComponent(code)}`, {
+      business_name: input.businessName,
+      settlement_bank: input.bankCode,
+      account_number: input.accountNumber,
+      percentage_charge: input.percentageCharge,
+    }),
+
+  // A multi-split for one payment: flat shares (kobo) to each seller's
+  // subaccount; the rest (commission, delivery and service fees) stays with
+  // Vorapicks, which also bears the Paystack fees.
+  createSplit: (input: { name: string; shares: { subaccount: string; shareKobo: number }[] }) =>
+    call<{ split_code: string }>('POST', '/split', {
+      name: input.name,
+      type: 'flat',
+      currency: 'NGN',
+      subaccounts: input.shares.map((s) => ({ subaccount: s.subaccount, share: s.shareKobo })),
+      bearer_type: 'account',
     }),
 
   transfer: (input: { amountKobo: number; recipientCode: string; reference: string; reason: string }) =>

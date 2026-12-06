@@ -6,13 +6,16 @@ import { db } from '@/lib/firebase/admin'
 import type { OrderDraft, DeliverySlot } from '@/lib/server/cart'
 import { HANDOFF_MAX_TRIES, handoffCode } from '@/lib/server/handoff'
 import { notify } from '@/lib/server/notify'
-import { loadWallets, type WalletChange } from '@/lib/server/wallet'
+import { payRider, refundToBuyer } from '@/lib/server/settlement'
 
 // Orders (orders/{orderNumber}): one per store, created only once paid.
 //
 // status:       placed → confirmed → preparing → ready_for_pickup → out_for_delivery → delivered → completed
 //               (cancelled, disputed on the side)
-// escrowStatus: held → released (seller and rider paid) | refunded (buyer paid back to wallet)
+// paymentStatus: paid → refunded (money sent back to the buyer's card or account)
+// Sellers are paid by Paystack's split at the moment of payment, and riders by
+// Vorapicks once the delivery is completed (see settlement.ts). Older orders
+// may still carry an `escrowStatus` from before.
 
 export const STEPS = [
   { status: 'placed', label: 'Order Placed', detail: 'Your order has been received' },
@@ -38,10 +41,12 @@ export type PlacementContext = {
   address: Record<string, unknown> & { location: { lat: number; lng: number } }
   deliverySlot: DeliverySlot
   note: string | null
-  paymentMethod: 'wallet' | 'card' | 'bank_transfer' | 'split'
+  paymentMethod: 'card' | 'bank_transfer' | 'split'
   paymentRef: string | null
   promoCode: string | null
   splitId?: string
+  // 'split' when Paystack split the payment to the sellers' subaccounts.
+  settlement?: 'split' | 'none'
 }
 
 // Reads needed before placing (Firestore wants all reads first).
@@ -99,7 +104,8 @@ export function writeOrders(tx: Transaction, prepared: Awaited<ReturnType<typeof
       promoCode: ctx.promoCode,
       splitId: ctx.splitId ?? null,
       status: 'placed',
-      escrowStatus: 'held',
+      paymentStatus: 'paid',
+      settlement: ctx.settlement ?? 'none',
       timeline: [{ status: 'placed', at: now }],
       // Fields the admin app reads.
       amount: d.totalKobo / 100,
@@ -122,7 +128,7 @@ export async function notifyNewOrders(orderIds: string[]) {
   await Promise.all(
     orders.map(async (o) => {
       await notify(o.get('storeId'), 'new_order', 'New order received', `${o.get('buyerName')} · ${o.get('itemCount')} item${o.get('itemCount') === 1 ? '' : 's'}`, { orderId: o.id })
-      await notify(o.get('buyerId'), 'order_status', 'Order placed', `${o.id}: your payment is held safely until you confirm delivery.`, { orderId: o.id })
+      await notify(o.get('buyerId'), 'order_status', 'Order placed', `${o.id}: payment received. We will let you know when ${o.get('storeName')} confirms it.`, { orderId: o.id })
     }),
   )
 }
@@ -152,68 +158,70 @@ export function requireStatus(order: FirebaseFirestore.DocumentData, allowed: Or
   if (!allowed.includes(order.status)) throw new ApiError('conflict', message ?? `This order is ${String(order.status).replace(/_/g, ' ')}`)
 }
 
-// Escrow release: pays the seller and rider. Buyers trigger it by confirming
-// delivery; it also happens automatically after a while, or by an admin.
-export async function releaseOrder(orderId: string, by: { uid: string; role: 'buyer' | 'admin' | 'system' }) {
+// Whether the buyer's money is still with the order (not refunded).
+export function isPaid(o: FirebaseFirestore.DocumentData) {
+  return o.paymentStatus ? o.paymentStatus === 'paid' : o.escrowStatus === 'held'
+}
+
+// Completes a delivered order: the buyer entered the handoff code, the
+// delivery was confirmed automatically after a while, or an admin closed it.
+// The seller was already paid at checkout; the rider is paid now.
+export async function completeOrder(orderId: string, by: { uid: string; role: 'buyer' | 'admin' | 'system' }) {
   const ref = db().collection('orders').doc(orderId)
   const order = await db().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref)
     if (!snapshot.exists) throw new ApiError('not_found', 'Order not found')
     const o = snapshot.data()!
-    if (o.escrowStatus !== 'held') throw new ApiError('conflict', 'Payment for this order has already been settled')
+    if (o.status === 'completed') throw new ApiError('conflict', 'This order is already completed')
+    if (o.status === 'cancelled') throw new ApiError('conflict', 'This order was cancelled')
     if (by.role === 'buyer') {
       if (o.buyerId !== by.uid) throw new ApiError('not_found', 'Order not found')
       requireStatus(o, ['delivered'], 'You can confirm once the rider marks the order delivered')
     }
-    const wallets = await loadWallets(tx, [o.storeId, ...(o.riderId ? [o.riderId] : [])])
-    const changes: WalletChange[] = [
-      { uid: o.storeId, amountKobo: o.sellerPayoutKobo, kind: 'sale', description: `Order ${orderId} sale`, orderId },
-    ]
-    if (o.riderId) {
-      changes.push({ uid: o.riderId, amountKobo: o.riderPayKobo, kind: 'delivery_pay', description: `Delivery ${orderId}`, orderId })
-      if (o.riderBonusKobo > 0) changes.push({ uid: o.riderId, amountKobo: o.riderBonusKobo, kind: 'bonus', description: `Bonus for ${orderId}`, orderId })
-    } else {
-      // No rider (e.g. admin settled it early): the delivery fee stays with Vorapicks.
-      tx.update(ref, { platformFeeKobo: o.platformFeeKobo + o.riderPayKobo })
-    }
-    wallets.apply(changes)
     const now = Timestamp.now()
+    const platformFeeKobo = o.riderId ? o.platformFeeKobo : o.platformFeeKobo + o.riderPayKobo
     tx.update(ref, {
-      escrowStatus: 'released',
-      status: o.status === 'delivered' || o.status === 'disputed' ? 'completed' : o.status,
-      releasedAt: now,
-      releasedBy: by.uid,
+      status: 'completed',
+      completedAt: now,
+      completedBy: by.uid,
+      // Older orders paid before the Paystack split need their seller paid by hand.
+      ...(o.escrowStatus === 'held' ? { escrowStatus: 'closed', sellerPayoutStatus: 'manual', flagged: true, flagReason: 'Older order: pay the seller manually' } : {}),
       timeline: FieldValue.arrayUnion({ status: 'completed', at: now }),
-      // The admin app reads platformFee in naira.
-      platformFee: (o.riderId ? o.platformFeeKobo : o.platformFeeKobo + o.riderPayKobo) / 100,
+      // The admin app reads these for earnings.
+      releasedAt: now,
+      platformFee: platformFeeKobo / 100,
       updatedAt: now,
     })
     tx.update(db().collection('users').doc(o.buyerId), { activeOrders: FieldValue.increment(-1) })
     if (o.riderId) tx.update(db().collection('riders').doc(o.riderId), { activeOrderId: null, tripCount: FieldValue.increment(1) })
     return o
   })
-  await notify(order.storeId, 'payment', 'Payment released', `₦${(order.sellerPayoutKobo / 100).toLocaleString()} for ${orderId} is in your wallet.`, { orderId })
-  if (order.riderId) {
-    await notify(order.riderId, 'payment', 'Delivery paid', `₦${((order.riderPayKobo + order.riderBonusKobo) / 100).toLocaleString()} for ${orderId} is in your wallet.`, { orderId })
-  }
+  if (order.riderId) await payRider(orderId).catch((error) => console.error('Rider payout', orderId, error))
 }
 
-// Refund to the buyer's wallet; stock goes back on the shelf.
+// Cancels or refunds an order: the money goes back to the card or account the
+// buyer paid with, through Paystack. Stock goes back on the shelf if the
+// order never left the shop.
 export async function refundOrder(orderId: string, by: { uid: string; role: 'buyer' | 'seller' | 'admin' | 'system' }, reason: string) {
   const ref = db().collection('orders').doc(orderId)
   const order = await db().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref)
     if (!snapshot.exists) throw new ApiError('not_found', 'Order not found')
     const o = snapshot.data()!
-    if (o.escrowStatus !== 'held') throw new ApiError('conflict', 'Payment for this order has already been settled')
-    const wallets = await loadWallets(tx, [o.buyerId])
-    wallets.apply([{ uid: o.buyerId, amountKobo: o.totalKobo, kind: 'refund', description: `Refund for ${orderId}`, orderId }])
-    for (const item of o.items as { productId: string; quantity: number }[]) {
-      tx.update(db().collection('products').doc(item.productId), { stock: FieldValue.increment(item.quantity), soldCount: FieldValue.increment(-item.quantity) })
+    if (!isPaid(o)) throw new ApiError('conflict', 'This order has already been refunded')
+    const shipped = ['out_for_delivery', 'delivered', 'completed', 'disputed'].includes(o.status)
+    if (!shipped) {
+      for (const item of o.items as { productId: string; quantity: number }[]) {
+        tx.update(db().collection('products').doc(item.productId), { stock: FieldValue.increment(item.quantity), soldCount: FieldValue.increment(-item.quantity) })
+      }
     }
+    const viaPaystack = Boolean(o.paymentRef) && ['card', 'bank_transfer'].includes(o.paymentMethod)
     const now = Timestamp.now()
     tx.update(ref, {
-      escrowStatus: 'refunded',
+      paymentStatus: 'refunded',
+      ...(o.escrowStatus ? { escrowStatus: 'refunded' } : {}),
+      refundStatus: viaPaystack ? 'processing' : 'manual',
+      ...(viaPaystack ? {} : { flagged: true, flagReason: 'Refund the buyer manually (older order)' }),
       status: 'cancelled',
       cancelReason: reason,
       cancelledBy: by.role,
@@ -222,13 +230,28 @@ export async function refundOrder(orderId: string, by: { uid: string; role: 'buy
       timeline: FieldValue.arrayUnion({ status: 'cancelled', at: now }),
       updatedAt: now,
     })
-    tx.update(db().collection('users').doc(o.buyerId), { activeOrders: FieldValue.increment(-1) })
-    if (o.riderId) tx.update(db().collection('riders').doc(o.riderId), { activeOrderId: null })
-    return o
+    if (o.status !== 'completed') tx.update(db().collection('users').doc(o.buyerId), { activeOrders: FieldValue.increment(-1) })
+    if (o.riderId && o.status !== 'completed') tx.update(db().collection('riders').doc(o.riderId), { activeOrderId: null })
+    return { ...o, viaPaystack } as FirebaseFirestore.DocumentData & { viaPaystack: boolean }
   })
-  await notify(order.buyerId, 'order_status', 'Order cancelled', `${orderId}: ₦${(order.totalKobo / 100).toLocaleString()} is back in your wallet. ${reason}`, { orderId })
-  if (by.role !== 'seller') await notify(order.storeId, 'order_status', 'Order cancelled', `${orderId} was cancelled. ${reason}`, { orderId })
-  if (order.riderId) await notify(order.riderId, 'order_status', 'Delivery cancelled', `${orderId} was cancelled.`, { orderId })
+  if (order.viaPaystack) {
+    try {
+      await refundToBuyer(order.paymentRef, order.totalKobo)
+    } catch (error) {
+      console.error('Paystack refund failed', orderId, error)
+      await ref.update({ refundStatus: 'failed', flagged: true, flagReason: 'Paystack refund failed: refund the buyer manually' })
+    }
+  }
+  const amount = `₦${(order.totalKobo / 100).toLocaleString()}`
+  await notify(
+    order.buyerId,
+    'order_status',
+    'Order cancelled',
+    `${orderId}: ${order.viaPaystack ? `${amount} is being refunded to the card or account you paid with.` : `our team will refund ${amount} to you.`} ${reason}`,
+    { orderId },
+  )
+  if (by.role !== 'seller') await notify(order.storeId, 'order_status', 'Order cancelled', `${orderId} was cancelled and refunded. ${reason}`, { orderId })
+  if (order.riderId && order.status !== 'completed') await notify(order.riderId, 'order_status', 'Delivery cancelled', `${orderId} was cancelled.`, { orderId })
 }
 
 type Viewer = 'buyer' | 'seller' | 'rider'
@@ -239,7 +262,7 @@ export function presentOrder(id: string, o: FirebaseFirestore.DocumentData, view
     orderNumber: o.orderNumber ?? id,
     status: o.status as OrderStatus,
     step: stepOf(o.status),
-    escrowStatus: o.escrowStatus,
+    paymentStatus: isPaid(o) ? 'paid' : 'refunded',
     itemCount: o.itemCount,
     items: o.items,
     deliverySlot: o.deliverySlot,
@@ -266,12 +289,13 @@ export function presentOrder(id: string, o: FirebaseFirestore.DocumentData, view
       paymentMethod: o.paymentMethod,
       address: o.address,
       rider: riderInfo,
-      canCancel: o.status === 'placed' && o.escrowStatus === 'held',
-      canConfirm: ['out_for_delivery', 'delivered'].includes(o.status) && o.escrowStatus === 'held' && !o.handoffLocked,
+      canCancel: o.status === 'placed' && isPaid(o),
+      canConfirm: ['out_for_delivery', 'delivered'].includes(o.status) && !o.handoffLocked,
       handoffAttemptsLeft: Math.max(0, HANDOFF_MAX_TRIES - ((o.handoffFailedAttempts as number | undefined) ?? 0)),
       handoffLocked: Boolean(o.handoffLocked),
       canReview: ['delivered', 'completed'].includes(o.status) && !o.reviewedAt,
-      canReport: ['delivered', 'completed', 'out_for_delivery'].includes(o.status) && !o.disputeId && o.escrowStatus === 'held',
+      canReport: ['delivered', 'completed', 'out_for_delivery'].includes(o.status) && !o.disputeId && isPaid(o),
+      refundStatus: o.refundStatus ?? null,
       disputeId: o.disputeId ?? null,
     }
   }
@@ -298,7 +322,7 @@ export function presentOrder(id: string, o: FirebaseFirestore.DocumentData, view
     payKobo: o.riderPayKobo,
     bonusKobo: o.riderBonusKobo ?? 0,
     distanceKm: o.distanceKm,
-    paymentProtected: o.escrowStatus === 'held',
+    payoutStatus: o.riderPayoutStatus ?? null,
     handoffCode: handoffCode(o.orderNumber ?? id),
   }
 }

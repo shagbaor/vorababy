@@ -11,6 +11,9 @@ export const COMPANY = {
 }
 
 export const POLICIES = [
+  { href: '/legal/terms', title: 'Terms of Service' },
+  { href: '/legal/payments', title: 'Payments Policy' },
+  { href: '/legal/privacy', title: 'Privacy Policy' },
   { href: '/legal/acceptable-use', title: 'Acceptable Use Policy' },
   { href: '/legal/delivery', title: 'Delivery Policy' },
   { href: '/legal/returns-refunds', title: 'Returns & Refunds Policy' },

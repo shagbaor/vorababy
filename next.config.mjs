@@ -18,6 +18,11 @@ const nextConfig = {
     const app = [{ type: 'host', value: 'app.vorapicks.com' }]
     return {
       beforeFiles: [
+        // Google / Firebase sign-in runs through our own domain, so the Google
+        // account chooser shows app.vorapicks.com instead of the Firebase
+        // project address (Firebase's "proxy auth requests" setup).
+        { source: '/__/auth/:path*', destination: 'https://vorapicks-dev.firebaseapp.com/__/auth/:path*' },
+        { source: '/__/firebase/:path*', destination: 'https://vorapicks-dev.firebaseapp.com/__/firebase/:path*' },
         { source: '/', has: app, destination: '/webapp/index.html' },
         { source: '/:path((?!api/|webapp/|_next/).*)', has: app, destination: '/webapp/:path' },
       ],

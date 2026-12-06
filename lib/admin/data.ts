@@ -161,15 +161,17 @@ export async function loadAdminData({ superAdmin }: { superAdmin: boolean }): Pr
     const { data, created } = clean(doc)
     const placedAt = created ? formatPlacedAt(created) : ''
     if (!isAppOrder(doc)) return { ...data, placedAt } as Order
-    // Orders from the mobile apps: lifecycle in `status`, money in `escrowStatus`.
+    // Orders from the mobile apps. The admin pages' order states: held = in
+    // progress, released = completed, refunded, disputed.
     const status = doc.get('status') as string
+    const refunded = doc.get('paymentStatus') === 'refunded' || doc.get('escrowStatus') === 'refunded'
     return {
       id: doc.id,
       placedAt,
       items: doc.get('itemCount'),
       progress: PROGRESS[status] ?? 'New',
       amount: doc.get('totalKobo') / 100,
-      status: status === 'disputed' ? 'disputed' : (doc.get('escrowStatus') as Order['status']),
+      status: status === 'disputed' ? 'disputed' : refunded ? 'refunded' : status === 'completed' ? 'released' : status === 'cancelled' ? 'refunded' : 'held',
       flagged: Boolean(doc.get('flagged')),
     } satisfies Order
   })
@@ -198,7 +200,7 @@ export async function loadAdminData({ superAdmin }: { superAdmin: boolean }): Pr
     earnings = { today: 0, thisWeek: 0, allTime: 0, byDay }
     for (const doc of orderDocs) {
       const releasedAt = toDate(doc.get('releasedAt'))
-      const released = isAppOrder(doc) ? doc.get('escrowStatus') === 'released' : doc.get('status') === 'released'
+      const released = isAppOrder(doc) ? doc.get('status') === 'completed' : doc.get('status') === 'released'
       if (!released || !releasedAt) continue
       const fee = (doc.get('platformFee') as number | undefined) ?? Math.round((doc.get('amount') as number) * commissionRate)
       earnings.allTime += fee
@@ -225,7 +227,7 @@ export async function loadAdminData({ superAdmin }: { superAdmin: boolean }): Pr
       ordersYesterday: createdBetween(orderDocs, yesterday, today),
       disputesOpenedToday: createdBetween(disputeDocs, today),
       escrowHeld: orderDocs
-        .filter((doc) => (isAppOrder(doc) ? doc.get('escrowStatus') === 'held' : doc.get('status') === 'held' || doc.get('status') === 'disputed'))
+        .filter((doc) => (isAppOrder(doc) ? !['completed', 'cancelled'].includes(doc.get('status')) : doc.get('status') === 'held' || doc.get('status') === 'disputed'))
         .reduce((sum, doc) => sum + ((doc.get('amount') as number) ?? 0), 0),
       earnings,
     },

@@ -1,19 +1,16 @@
-import { FieldValue } from 'firebase-admin/firestore'
 import { z } from 'zod'
 import { parseBody, requireProfile } from '@/lib/api/guard'
-import { ApiError, handle, methodNotAllowed, ok } from '@/lib/api/response'
-import { db } from '@/lib/firebase/admin'
+import { handle, methodNotAllowed, ok } from '@/lib/api/response'
 import { deliverySchema, quoteCheckout } from '@/lib/server/checkout'
-import { notifyNewOrders, readForPlacement, writeOrders } from '@/lib/server/orders'
 import { paystackEmail, startPayment } from '@/lib/server/payments'
-import { loadWallets } from '@/lib/server/wallet'
 
 export const dynamic = 'force-dynamic'
 
-// Place order / Pay. Wallet payments place the orders at once; card and bank
-// transfer return what the app needs to finish paying with Paystack.
+// Place order / Pay by card or bank transfer through Paystack. Returns what
+// the app needs to finish paying; Paystack splits the payment between the
+// sellers and Vorapicks at the moment it is made.
 const schema = deliverySchema.extend({
-  paymentMethod: z.enum(['wallet', 'card', 'bank_transfer']),
+  paymentMethod: z.enum(['card', 'bank_transfer'], { message: 'Pay by card or bank transfer' }),
   savedCardId: z.string().max(200).optional(),
 })
 
@@ -27,27 +24,6 @@ export const POST = handle(async (request) => {
     deliverySlot: body.deliverySlot,
     note: body.note ?? null,
     promoCode: quote.promo.code,
-  }
-
-  if (body.paymentMethod === 'wallet') {
-    const ids = await db().runTransaction(async (tx) => {
-      const prepared = await readForPlacement(tx, quote.drafts)
-      if (prepared.shortages.length) throw new ApiError('conflict', `${prepared.shortages.join(', ')} just sold out`)
-      const wallets = await loadWallets(tx, [caller.user.uid])
-      if (wallets.balance(caller.user.uid) < quote.totals.totalKobo) {
-        throw new ApiError('payment_required', 'Your wallet balance is too low. Top up or choose another payment method.', {
-          balanceKobo: wallets.balance(caller.user.uid),
-          totalKobo: quote.totals.totalKobo,
-        })
-      }
-      const orderIds = writeOrders(tx, prepared, quote.drafts, { ...ctx, paymentMethod: 'wallet', paymentRef: null })
-      wallets.apply([{ uid: caller.user.uid, amountKobo: -quote.totals.totalKobo, kind: 'order_payment', description: `Payment for ${orderIds.join(', ')}` }])
-      const bought = quote.drafts.flatMap((d) => d.lines.map((l) => l.productId))
-      tx.set(db().collection('carts').doc(caller.user.uid), { items: Object.fromEntries(bought.map((id) => [id, FieldValue.delete()])), promoCode: null }, { merge: true })
-      return orderIds
-    })
-    await notifyNewOrders(ids)
-    return ok({ status: 'success', orderIds: ids, totalKobo: quote.totals.totalKobo }, 'Order placed', 201)
   }
 
   const payment = await startPayment({

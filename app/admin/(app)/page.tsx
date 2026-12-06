@@ -54,7 +54,7 @@ export default function AdminDashboardPage() {
       icon: CustomerService01Icon,
       display: String(activeDisputes.length),
     },
-    { label: 'Held in Escrow', badge: null, icon: Coins01Icon, display: formatNairaCompact(dashboard.escrowHeld) },
+    { label: 'Orders in Progress', badge: null, icon: Coins01Icon, display: formatNairaCompact(dashboard.escrowHeld) },
     {
       label: 'Total Users',
       badge: dashboard.newUsersThisWeek > 0 ? { text: `+${dashboard.newUsersThisWeek} this week`, down: false } : null,

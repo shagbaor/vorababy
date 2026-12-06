@@ -6,7 +6,7 @@ import { adminAuth, db, webApiKey } from '@/lib/firebase/admin'
 import { getAdminSession } from '@/lib/admin/session'
 import { allowAttempt } from '@/lib/admin/rate-limit'
 import { COLLECTIONS, DEFAULT_COMMISSION_RATE, isAppOrder } from '@/lib/admin/data'
-import { refundOrder, releaseOrder } from '@/lib/server/orders'
+import { completeOrder, isPaid, refundOrder } from '@/lib/server/orders'
 import { ApiError } from '@/lib/api/response'
 import { EMAIL_PATTERN, passwordValid, SESSION_COOKIE, SESSION_MAX_AGE } from '@/lib/admin/auth'
 import { applyAction, collectionFor, MAX_MESSAGE_LENGTH, type AdminAction } from '@/lib/admin/admin-actions'
@@ -289,7 +289,8 @@ export async function applyAdminAction(action: AdminAction): Promise<ActionResul
     if (profile.ok) action = { ...action, ...profile.value }
   }
 
-  // Real orders from the apps move real money: settle them through escrow.
+  // Real orders from the apps: complete them (the rider is paid) or refund the
+  // buyer through Paystack.
   const settled = await settleAppOrder(action, session.uid)
   if (settled) return settled
 
@@ -343,9 +344,14 @@ async function settleAppOrder(action: AdminAction, adminUid: string): Promise<Ac
   if (!order.exists || !isAppOrder(order)) return null
 
   try {
-    if (order.get('escrowStatus') === 'held') {
-      if (outcome === 'release') await releaseOrder(orderId, { uid: adminUid, role: 'admin' })
-      else await refundOrder(orderId, { uid: adminUid, role: 'admin' }, 'Refunded by Vorapicks support.')
+    const o = order.data()!
+    if (outcome === 'refund') {
+      if (isPaid(o)) await refundOrder(orderId, { uid: adminUid, role: 'admin' }, 'Refunded by Vorapicks support.')
+    } else if (o.status === 'disputed' && o.statusBeforeDispute === 'completed') {
+      // Reported after completion and decided for the seller: nothing more to pay.
+      await order.ref.update({ status: 'completed', updatedAt: FieldValue.serverTimestamp() })
+    } else if (!['completed', 'cancelled'].includes(o.status)) {
+      await completeOrder(orderId, { uid: adminUid, role: 'admin' })
     }
   } catch (error) {
     if (error instanceof ApiError) return { ok: false, error: error.message }

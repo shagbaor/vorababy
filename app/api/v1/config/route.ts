@@ -18,9 +18,6 @@ export const GET = handle(async () => {
         perKmKobo: settings.deliveryPerKmKobo,
         maxKm: settings.maxDeliveryKm,
       },
-      minTopUpKobo: settings.minTopUpKobo,
-      minWithdrawalKobo: settings.minWithdrawalKobo,
-      withdrawalFeeKobo: settings.withdrawalFeeKobo,
       supportEmail: settings.supportEmail,
       deliverySlots: [
         { id: 'asap', label: 'ASAP (1-2 hrs)' },

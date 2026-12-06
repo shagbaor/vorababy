@@ -8,7 +8,7 @@ import type { DisputeStatus } from '@/lib/admin/mock-data'
 
 const resolvedMessages: Record<string, string> = {
   refunded: 'Refund issued to buyer. Dispute resolved.',
-  released: 'Escrow released to seller. Dispute resolved.',
+  released: 'Closed in the seller’s favour. Dispute resolved.',
 }
 
 export default function DisputesPage() {

@@ -8,6 +8,10 @@ import { normalizePhone } from '@/lib/users'
 
 export const dynamic = 'force-dynamic'
 
+// Off while payments go through Paystack split payments: shares collected
+// before an order is placed would be money held for others.
+const SPLITS_ENABLED = false as boolean
+
 // Split the Bill: GET lists the splits you organise or were invited to
 // (Group Orders, Split History, "2 Split Requests Pending").
 export const GET = handle(async (request) => {
@@ -39,6 +43,7 @@ const schema = deliverySchema.extend({
 })
 
 export const POST = handle(async (request) => {
+  if (!SPLITS_ENABLED) throw new ApiError('conflict', 'Split the Bill is not available at the moment. Please pay for the whole order at checkout.')
   const caller = await requireProfile(request, { roles: ['buyer'] })
   const body = await parseBody(request, schema)
   const quote = await quoteCheckout(caller, body)

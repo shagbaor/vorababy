@@ -21,7 +21,7 @@ export const GET = handle(async (request) => {
   return ok({ items: items.sort((a, b) => Number(b.isDefault) - Number(a.isDefault)) }, 'Cards loaded')
 })
 
-// "Add Card": a ₦50 card check through Paystack; the ₦50 goes into the wallet.
+// "Add Card": a ₦50 card check through Paystack, refunded straight away.
 export const POST = handle(async (request) => {
   const { user, profile } = await requireProfile(request)
   const payment = await startPayment({ uid: user.uid, email: paystackEmail(user.uid, profile.email || user.email), purpose: 'card_check', amountKobo: 5_000, method: 'card' })

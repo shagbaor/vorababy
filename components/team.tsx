@@ -39,20 +39,6 @@ const teamMembers: TeamMember[] = [
     ],
   },
   {
-    name: 'Laura Salami',
-    role: 'Head of Engineering',
-    background: 'Engineering Execution & Team Leadership',
-    focus: [
-      'Engineering Execution',
-      'Team Coordination',
-      'Code Quality',
-      'Technical Implementation',
-      'Feature Delivery',
-      'Testing/QA',
-      'Technical Documentation',
-    ],
-  },
-  {
     name: 'Ademujimi Ayomide Samuel',
     role: 'Mobile App Developer',
     background: 'Mobile Development & Customer Experience',

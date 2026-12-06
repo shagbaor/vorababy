@@ -16,7 +16,7 @@ export const GET = handle(async (request) => {
     .sort((a, b) => b.get('createdAt').toMillis() - a.get('createdAt').toMillis())
     .map((d) => {
       const o = presentOrder(d.id, d.data(), 'buyer')
-      return { id: o.id, orderNumber: o.orderNumber, createdAt: o.createdAt, itemCount: o.itemCount, status: o.status, step: o.step, totalKobo: (o as { totalKobo: number }).totalKobo, escrowStatus: o.escrowStatus, store: o.store }
+      return { id: o.id, orderNumber: o.orderNumber, createdAt: o.createdAt, itemCount: o.itemCount, status: o.status, step: o.step, totalKobo: (o as { totalKobo: number }).totalKobo, paymentStatus: o.paymentStatus, store: o.store }
     })
   return ok({ total: items.length, ...paginate(items, query) }, items.length ? 'Orders loaded' : 'No orders yet')
 })

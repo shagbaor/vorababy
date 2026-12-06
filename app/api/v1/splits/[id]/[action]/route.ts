@@ -3,8 +3,7 @@ import { parse, requireProfile } from '@/lib/api/guard'
 import { ApiError, handle, methodNotAllowed, ok, readJson } from '@/lib/api/response'
 import { db } from '@/lib/firebase/admin'
 import { notify } from '@/lib/server/notify'
-import { paystackEmail, startPayment } from '@/lib/server/payments'
-import { applySplitPayment, closeSplit, declineShare, presentSplit, type SplitDoc } from '@/lib/server/splits'
+import { closeSplit, declineShare, presentSplit, type SplitDoc } from '@/lib/server/splits'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +34,7 @@ export const POST = handle<{ params: Promise<{ id: string; action: string }> }>(
   if (action === 'cancel') {
     if (split.organiserId !== user.uid) throw new ApiError('forbidden', 'Only the organiser can cancel the split')
     await closeSplit(id, 'cancelled', `${profile.name} cancelled the split.`)
-    return ok(await fresh(), 'Split cancelled. Paid shares were refunded to wallets.')
+    return ok(await fresh(), 'Split cancelled. Paid shares are being refunded.')
   }
 
   if (action === 'remind') {
@@ -48,31 +47,7 @@ export const POST = handle<{ params: Promise<{ id: string; action: string }> }>(
   }
 
   if (action === 'pay') {
-    const body = parse(z.object({ paymentMethod: z.enum(['wallet', 'card', 'bank_transfer']), savedCardId: z.string().max(200).optional() }), await readJson(request))
-    if (split.status !== 'collecting') throw new ApiError('conflict', `This split is ${split.status}`)
-    const owedKobo = me.amountKobo - me.paidKobo
-    if (owedKobo <= 0) throw new ApiError('conflict', 'Your share is already paid')
-
-    if (body.paymentMethod === 'wallet') {
-      let after: (() => Promise<unknown>) | null = null
-      const result = await db().runTransaction(async (t) => {
-        const out = await applySplitPayment(t, id, user.uid, owedKobo, null, true)
-        after = out.after
-        return out
-      })
-      if (after) await (after as () => Promise<unknown>)()
-      return ok({ status: 'success', orderIds: result.orderIds, split: await fresh() }, result.orderIds.length ? 'Everyone has paid. Order placed!' : 'Your share is paid')
-    }
-    const payment = await startPayment({
-      uid: user.uid,
-      email: paystackEmail(user.uid, profile.email || user.email),
-      purpose: 'split_share',
-      amountKobo: owedKobo,
-      method: body.paymentMethod,
-      savedCardId: body.savedCardId,
-      splitId: id,
-    })
-    return ok(payment, 'Complete the payment')
+    throw new ApiError('conflict', 'Split the Bill is not available at the moment, so shares can no longer be paid.')
   }
 
   throw new ApiError('not_found', 'No such endpoint')

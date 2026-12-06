@@ -11,15 +11,17 @@ export default function ReturnsRefundsPolicy() {
   return (
     <LegalPage
       title="Returns & Refunds Policy"
-      updated="30 November 2026"
+      updated="6 December 2026"
       intro={
         <>
           <p>
-            Most of what is sold on Vorapicks is fresh food and produce, which cannot be resold once delivered. Instead of physical returns, we protect buyers
-            with <strong>escrow</strong>: your payment is held by {COMPANY.name} and only released to the seller and rider when you confirm your order arrived,
-            or automatically 48 hours after delivery if you have not reported a problem.
+            Most of what is sold on Vorapicks is fresh food and produce, which cannot be resold once delivered, so instead of physical returns we refund you
+            when something goes wrong with your order.
           </p>
-          <p className="mt-3">If something is wrong with your order, tell us before the payment is released and we will put it right.</p>
+          <p className="mt-3">
+            Refunds are always paid back to the card or bank account you paid with, through our payment processor, Paystack. Vorapicks does not keep wallets or
+            store balances.
+          </p>
         </>
       }
     >
@@ -34,17 +36,20 @@ export default function ReturnsRefundsPolicy() {
             full refund. Orders that are already prepared or out for delivery usually cannot be cancelled.
           </li>
           <li>
-            <strong>If the seller rejects your order or cannot fulfil it,</strong> it is cancelled and you are refunded in full automatically.
+            <strong>If the seller rejects your order or cannot fulfil it,</strong> it is cancelled and refunded in full automatically.
           </li>
           <li>
-            <strong>Failed payments</strong> are not charged; if a bank transfer arrives for the wrong amount, the money is returned to you.
+            <strong>If an item sells out while you are paying,</strong> your order is not placed and your payment is refunded in full automatically.
+          </li>
+          <li>
+            <strong>Failed payments</strong> are not charged. If a payment is taken twice or for the wrong amount, the extra is refunded to you.
           </li>
         </ul>
       </section>
 
       <section>
         <h2>2. When you can get a refund</h2>
-        <p>You can ask for a refund if your order:</p>
+        <p>You can ask for a full or partial refund if your order:</p>
         <ul>
           <li>contains the wrong items;</li>
           <li>is missing items;</li>
@@ -61,8 +66,8 @@ export default function ReturnsRefundsPolicy() {
           <li>Open the order in the Vorapicks app and tap <strong>Report a problem</strong>.</li>
           <li>Choose what went wrong, describe it, and add photos (up to five) if you can.</li>
           <li>
-            Report it <strong>before you enter the handoff code</strong>, or within 48 hours of delivery at the latest. Entering the code confirms you received
-            your order and releases the payment. If you notice a problem after confirming, contact support within 24 hours and we will review it case by case.
+            Report it as soon as you notice it, ideally <strong>before you enter the handoff code</strong> and no later than 48 hours after delivery. Entering
+            the code confirms that your order was delivered; you can still report a problem with its contents afterwards within that time.
           </li>
         </ol>
       </section>
@@ -70,48 +75,40 @@ export default function ReturnsRefundsPolicy() {
       <section>
         <h2>4. What happens next</h2>
         <ul>
-          <li>Your report opens a dispute. The payment is frozen and the seller is notified.</li>
-          <li>Our support team reviews the evidence from you, the seller and the rider, and may contact you for more details.</li>
-          <li>We aim to resolve disputes within 72 hours.</li>
-          <li>If the problem is confirmed, you are refunded. Otherwise the payment is released to the seller and rider.</li>
+          <li>Your report opens a case with our support team, and the seller is notified.</li>
+          <li>We review the evidence from you, the seller and the rider, and may contact you for more details.</li>
+          <li>We aim to resolve cases within 72 hours.</li>
+          <li>If the problem is confirmed, we refund you in full or in part, depending on what went wrong. Otherwise we explain our decision.</li>
         </ul>
       </section>
 
       <section>
         <h2>5. How refunds are paid</h2>
         <ul>
-          <li>Refunds are credited to your Vorapicks wallet straight away, and you can use them on any order.</li>
-          <li>
-            If you would rather have the money back on the card or account you paid with, contact support within 30 days of the refund. Refunds to cards or
-            bank accounts are made through Paystack and usually take 5–10 business days to reach you, depending on your bank.
-          </li>
+          <li>Every refund goes back to the original payment method: the card you paid with, or the bank account you paid from by transfer.</li>
+          <li>Refunds are made through Paystack and usually reach you within 5–10 business days, depending on your bank.</li>
+          <li>You will get a notification in the app when your refund is on its way.</li>
         </ul>
       </section>
 
       <section>
-        <h2>6. Split the Bill</h2>
+        <h2>6. Sellers</h2>
         <p>
-          If a group order is cancelled or does not collect everyone’s share in time, the order is not placed and every share already paid is returned to
-          the person who paid it.
-        </p>
-      </section>
-
-      <section>
-        <h2>7. Sellers</h2>
-        <p>
-          Sellers are paid once an order is completed. If a refund is given because of a problem the seller caused, the seller is not paid for that order.
+          Sellers receive their share of each order directly from Paystack when the buyer pays. If an order is refunded because of a problem the seller caused
+          (for example missing, wrong or spoiled items, or an order they could not fulfil), the seller must repay their share of the refund to Vorapicks.
           Repeated problems may lead to action under our <Link className="text-emerald-700 underline" href="/legal/acceptable-use">Acceptable Use Policy</Link>.
         </p>
       </section>
 
       <section>
-        <h2>8. Contact</h2>
+        <h2>7. Contact</h2>
         <p>
-          For help with a cancellation, refund or dispute, use Help &amp; Support in the app or email{' '}
+          For help with a cancellation, refund or problem with an order, use Help &amp; Support in the app or email{' '}
           <a className="text-emerald-700 underline" href={`mailto:${COMPANY.email}`}>
             {COMPANY.email}
           </a>
-          . See also our <Link className="text-emerald-700 underline" href="/legal/delivery">Delivery Policy</Link>.
+          . See also our <Link className="text-emerald-700 underline" href="/legal/payments">Payments Policy</Link> and{' '}
+          <Link className="text-emerald-700 underline" href="/legal/delivery">Delivery Policy</Link>.
         </p>
       </section>
     </LegalPage>

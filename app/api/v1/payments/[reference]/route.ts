@@ -5,7 +5,7 @@ import { paymentStatus } from '@/lib/server/payments'
 export const dynamic = 'force-dynamic'
 
 // Processing Payment → Payment Successful / Unsuccessful. Poll every 2 s.
-// status: pending | success | failed | refunded_to_wallet (sold out while paying)
+// status: pending | success | failed | refunded (sold out while paying: refunded through Paystack)
 export const GET = handle<{ params: Promise<{ reference: string }> }>(async (request, { params }) => {
   const { user } = await requireProfile(request)
   const result = await paymentStatus(user.uid, (await params).reference)
@@ -13,7 +13,7 @@ export const GET = handle<{ params: Promise<{ reference: string }> }>(async (req
     pending: 'Waiting for payment',
     success: 'Payment successful',
     failed: 'Payment unsuccessful',
-    refunded_to_wallet: 'Some items sold out; your money is in your wallet',
+    refunded: 'Some items sold out while you were paying, so your payment is being refunded'
   }
   return ok(result, messages[result.status] ?? 'Payment status')
 })

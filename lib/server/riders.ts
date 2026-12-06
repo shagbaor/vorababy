@@ -52,7 +52,6 @@ export function presentJob(o: FirebaseFirestore.DocumentSnapshot, toStoreKm: num
     itemCount: o.get('itemCount'),
     payKobo: o.get('riderPayKobo'),
     bonusKobo: o.get('riderBonusKobo') ?? 0,
-    paymentProtected: o.get('escrowStatus') === 'held',
   }
 }
 

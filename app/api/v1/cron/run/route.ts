@@ -2,7 +2,8 @@ import { timingSafeEqual } from 'node:crypto'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { ApiError, handle, methodNotAllowed, ok } from '@/lib/api/response'
 import { db } from '@/lib/firebase/admin'
-import { releaseOrder } from '@/lib/server/orders'
+import { completeOrder } from '@/lib/server/orders'
+import { retryRiderPayouts } from '@/lib/server/settlement'
 import { getSettings } from '@/lib/server/settings'
 import { closeSplit } from '@/lib/server/splits'
 import { approveAllDue } from '@/lib/server/kyc'
@@ -12,8 +13,9 @@ export const maxDuration = 60
 
 // Housekeeping run by Vercel Cron (vercel.json), which sends
 // "Authorization: Bearer $CRON_SECRET":
-// - pays sellers and riders for delivered orders the buyer never confirmed
-// - expires split-the-bill requests nobody finished paying (refunds to wallets)
+// - completes delivered orders the buyer never confirmed (and pays the rider)
+// - retries rider payments that failed or were waiting for a bank account
+// - expires old split-the-bill requests (shares are refunded through Paystack)
 // - closes personal shopping requests whose time has passed
 function authorised(request: Request) {
   const secret = process.env.CRON_SECRET
@@ -26,20 +28,22 @@ export const GET = handle(async (request) => {
   if (!authorised(request)) throw new ApiError('unauthenticated', 'Not allowed')
   const { autoReleaseHours } = await getSettings()
   const now = Date.now()
-  const result = { approved: await approveAllDue(), released: 0, splitsExpired: 0, requestsClosed: 0, errors: 0 }
+  const result = { approved: await approveAllDue(), completed: 0, riderPayouts: 0, splitsExpired: 0, requestsClosed: 0, errors: 0 }
 
   const delivered = await db().collection('orders').where('status', '==', 'delivered').get()
   for (const d of delivered.docs) {
     const at = (d.get('deliveredAt') as Timestamp | undefined)?.toMillis() ?? 0
-    if (d.get('escrowStatus') !== 'held' || !at || now - at < autoReleaseHours * 3600_000) continue
+    if (!at || now - at < autoReleaseHours * 3600_000 || d.get('disputeId')) continue
     try {
-      await releaseOrder(d.id, { uid: 'system', role: 'system' })
-      result.released += 1
+      await completeOrder(d.id, { uid: 'system', role: 'system' })
+      result.completed += 1
     } catch (error) {
       console.error('auto-release', d.id, error)
       result.errors += 1
     }
   }
+
+  result.riderPayouts = await retryRiderPayouts()
 
   const splits = await db().collection('splits').where('status', '==', 'collecting').get()
   for (const s of splits.docs) {

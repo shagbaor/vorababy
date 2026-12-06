@@ -58,7 +58,6 @@ export const POST = handle(async (request) => {
       banned: false,
       totalOrders: 0,
       activeOrders: 0,
-      walletBalanceKobo: 0,
       shoppingMode: 'all',
       createdAt: FieldValue.serverTimestamp(),
     })
@@ -101,24 +100,18 @@ export const PATCH = handle(async (request) => {
 // kept (anonymised by the missing profile) for the other parties' records.
 export const DELETE = handle(async (request) => {
   const { user, ref, profile } = await requireProfile(request)
-  if ((profile.walletBalanceKobo ?? 0) > 0) {
-    throw new ApiError('conflict', 'Withdraw or spend your wallet balance before deleting your account')
-  }
-  // Nothing may be left half-done: orders they buy, sell or deliver, money on
-  // its way to their bank, or a split they organise.
-  const held = (field: string) => db().collection('orders').where(field, '==', user.uid).where('escrowStatus', '==', 'held').limit(1).get()
-  const [asBuyer, asSeller, asRider, withdrawals, splits] = await Promise.all([
+  // Nothing may be left half-done: orders they buy, sell or deliver, or a
+  // split they organise.
+  const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready_for_pickup', 'out_for_delivery', 'delivered', 'disputed']
+  const held = (field: string) => db().collection('orders').where(field, '==', user.uid).where('status', 'in', ACTIVE).limit(1).get()
+  const [asBuyer, asSeller, asRider, splits] = await Promise.all([
     held('buyerId'),
     held('storeId'),
     held('riderId'),
-    db().collection('withdrawals').where('uid', '==', user.uid).get(),
     db().collection('splits').where('participantIds', 'array-contains', user.uid).where('status', '==', 'collecting').get(),
   ])
   if (!asBuyer.empty || !asSeller.empty || !asRider.empty) {
     throw new ApiError('conflict', 'You have orders in progress. Delete your account after they are completed.')
-  }
-  if (withdrawals.docs.some((w) => !['success', 'paid', 'failed', 'reversed'].includes(w.get('status')))) {
-    throw new ApiError('conflict', 'A withdrawal is still on its way to your bank. Try again once it arrives.')
   }
   if (!splits.empty) throw new ApiError('conflict', 'Finish, leave or cancel your open split-the-bill first.')
 
@@ -136,7 +129,7 @@ export const DELETE = handle(async (request) => {
     ...requests.docs.filter((d) => ['open', 'suggestions_received'].includes(d.get('status'))).map((d) => d.ref.update({ status: 'closed', closedAt: FieldValue.serverTimestamp() })),
     db().collection('conversations').doc(`support-${user.uid}`).update({ closed: true, deletedUser: true }).catch(() => null),
   ])
-  // Wallet history (walletTransactions) and past orders are kept: they are
+  // Past orders and payments are kept: they are
   // financial records Vorapicks must hold.
   await Promise.all([
     ref.delete(),

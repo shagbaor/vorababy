@@ -1,17 +1,18 @@
 import { requireProfile } from '@/lib/api/guard'
 import { handle, methodNotAllowed, ok } from '@/lib/api/response'
 import { db } from '@/lib/firebase/admin'
+import { riderPayLine } from '@/lib/server/rider-pay'
 
 export const dynamic = 'force-dynamic'
 
 // Dashboard header: today's deliveries, earnings and distance.
 export const GET = handle(async (request) => {
-  const { user, profile, ref } = await requireProfile(request, { roles: ['rider'] })
-  const [rider, orders, ledger] = await Promise.all([
+  const { user, profile } = await requireProfile(request, { roles: ['rider'] })
+  const [rider, orders] = await Promise.all([
     db().collection('riders').doc(user.uid).get(),
     db().collection('orders').where('riderId', '==', user.uid).get(),
-    ref.collection('walletTransactions').where('kind', 'in', ['delivery_pay', 'bonus']).get(),
   ])
+  const ledger = orders.docs.map(riderPayLine).filter((l) => l.earned)
   const now = new Date(Date.now() + 60 * 60 * 1000)
   const startOfDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 60 * 60 * 1000
   const deliveredToday = orders.docs.filter((d) => (d.get('deliveredAt')?.toMillis?.() ?? 0) >= startOfDay)
@@ -25,7 +26,7 @@ export const GET = handle(async (request) => {
       activeOrderId: rider.get('activeOrderId') ?? null,
       today: {
         deliveries: deliveredToday.length,
-        earningsKobo: ledger.docs.filter((d) => (d.get('createdAt')?.toMillis?.() ?? 0) >= startOfDay).reduce((n, d) => n + d.get('amountKobo'), 0),
+        earningsKobo: ledger.filter((l) => l.at >= startOfDay).reduce((n, l) => n + l.amountKobo, 0),
         distanceKm: Math.round(deliveredToday.reduce((n, d) => n + (d.get('distanceKm') ?? 0), 0) * 10) / 10,
       },
       verificationStatus: profile.verificationStatus,
