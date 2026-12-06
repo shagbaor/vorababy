@@ -16,6 +16,7 @@ import {
   UserAdd01Icon,
   UserGroupIcon,
   UserIcon,
+  Mail01Icon,
 } from '@hugeicons/core-free-icons'
 import { cn } from '@/lib/utils'
 import { adminSections } from '@/components/admin/admin-nav'
@@ -100,6 +101,14 @@ export default function AdminDashboardPage() {
                 {adminRequests}
               </span>
             )}
+          </Link>
+          <Link
+            href="/admin/messages"
+            aria-label="Website messages"
+            title="Website messages"
+            className="rounded-full p-1.5 lg:hidden text-[#1e1e1e] transition-colors hover:bg-gray-100"
+          >
+            <HugeiconsIcon icon={Mail01Icon} size={24} strokeWidth={1.5} />
           </Link>
           {profile.superAdmin && (
             <Link

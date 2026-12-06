@@ -1,108 +1,130 @@
-'use client'
+import Image from 'next/image'
+import Link from 'next/link'
+import { Mail, MapPin, Phone } from 'lucide-react'
+import { SocialIcon } from '@/components/site/icons'
+import { LINKS, SITE, SOCIAL } from '@/lib/site/content'
 
-import { Leaf } from 'lucide-react'
+const columns = [
+  {
+    title: 'Vorapicks',
+    links: [
+      { label: 'About Vorapicks', href: '/about' },
+      { label: 'Our Services', href: '/services' },
+      { label: 'Fair Price Promise', href: '/fair-price' },
+      { label: 'Locations', href: '/locations' },
+      { label: 'Rewards', href: '/rewards' },
+    ],
+  },
+  {
+    title: 'Join us',
+    links: [
+      { label: 'Get the App', href: '/download' },
+      { label: 'Become a Merchant', href: '/merchants' },
+      { label: 'Become a Rider', href: '/riders' },
+      { label: 'Log in', href: LINKS.webApp },
+    ],
+  },
+  {
+    title: 'Help',
+    links: [
+      { label: 'Customer Support', href: '/support' },
+      { label: 'Contact Us', href: '/contact' },
+      { label: 'Returns & Refunds', href: '/legal/returns-refunds' },
+      { label: 'Delivery Policy', href: '/legal/delivery' },
+    ],
+  },
+  {
+    title: 'Legal',
+    links: [
+      { label: 'Privacy Policy', href: '/legal/privacy' },
+      { label: 'Terms and Conditions', href: '/legal/terms' },
+      { label: 'Payments Policy', href: '/legal/payments' },
+      { label: 'Acceptable Use', href: '/legal/acceptable-use' },
+    ],
+  },
+]
 
 export default function Footer() {
   return (
-    <footer className="bg-emerald-950 text-white py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 mb-6 sm:mb-8 pb-6 sm:pb-8 border-b border-emerald-800">
-          {/* Brand */}
-          <div className="flex items-center gap-2">
-            <div className="bg-emerald-700 rounded-lg p-2">
-              <Leaf className="w-5 h-5 text-white" strokeWidth={3} />
+    <footer className="bg-vp-deep text-white">
+      <div className="mx-auto max-w-7xl px-4 pt-14 pb-8 sm:px-6 sm:pt-20 lg:px-8">
+        <div className="grid gap-12 lg:grid-cols-[1.2fr_2fr]">
+          <div>
+            <Link href="/" className="inline-flex items-center gap-2.5" aria-label="Vorapicks home">
+              <Image src="/site/logo-192.png" alt="" width={40} height={40} className="size-10 rounded-xl ring-1 ring-white/10" />
+              <span className="text-2xl font-semibold tracking-tight">vorapicks</span>
+            </Link>
+            <p className="mt-4 max-w-sm text-[15px] leading-7 text-white/70">{SITE.tagline}</p>
+            <ul className="mt-6 space-y-2.5 text-sm text-white/70">
+              <li className="flex gap-2.5">
+                <MapPin className="mt-0.5 size-4 shrink-0 text-vp-accent" aria-hidden />
+                <span>{SITE.address}</span>
+              </li>
+              <li className="flex gap-2.5">
+                <Mail className="mt-0.5 size-4 shrink-0 text-vp-accent" aria-hidden />
+                <a href={`mailto:${SITE.email}`} className="hover:text-white">
+                  {SITE.email}
+                </a>
+              </li>
+              <li className="flex gap-2.5">
+                <Phone className="mt-0.5 size-4 shrink-0 text-vp-accent" aria-hidden />
+                <a href={`tel:${SITE.phoneIntl}`} className="hover:text-white">
+                  {SITE.phone}
+                </a>
+              </li>
+            </ul>
+            <div className="mt-6 flex gap-2">
+              {SOCIAL.map((s) =>
+                s.href ? (
+                  <a
+                    key={s.name}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Vorapicks on ${s.name}`}
+                    className="flex size-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-vp-accent hover:text-vp-primary"
+                  >
+                    <SocialIcon name={s.name} className="size-[18px]" />
+                  </a>
+                ) : (
+                  <span key={s.name} title={`${s.name} coming soon`} className="flex size-10 items-center justify-center rounded-full bg-white/5 text-white/40">
+                    <SocialIcon name={s.name} className="size-[18px]" />
+                    <span className="sr-only">{s.name} (coming soon)</span>
+                  </span>
+                ),
+              )}
             </div>
-            <span className="text-base sm:text-lg font-semibold">vorapicks</span>
           </div>
 
-          {/* Links */}
-          <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 text-sm sm:text-base">
-            <a href="#" className="text-emerald-200 hover:text-white transition-colors">
-              How It Works
-            </a>
-            <a href="#" className="text-emerald-200 hover:text-white transition-colors">
-              Buyers
-            </a>
-            <a href="#" className="text-emerald-200 hover:text-white transition-colors">
-              Sellers
-            </a>
-            <a href="#" className="text-emerald-200 hover:text-white transition-colors">
-              Restaurants
-            </a>
-            <a href="#" className="text-emerald-200 hover:text-white transition-colors">
-              Drivers
-            </a>
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+            {columns.map((col) => (
+              <div key={col.title}>
+                <p className="text-sm font-semibold text-white">{col.title}</p>
+                <ul className="mt-4 space-y-3">
+                  {col.links.map((l) => (
+                    <li key={l.label}>
+                      {l.href.startsWith('http') ? (
+                        <a href={l.href} className="text-sm text-white/65 transition-colors hover:text-white">
+                          {l.label}
+                        </a>
+                      ) : (
+                        <Link href={l.href} className="text-sm text-white/65 transition-colors hover:text-white">
+                          {l.label}
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="flex flex-col gap-6 sm:gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-2">
-            <p className="text-emerald-300 text-xs sm:text-sm">
-              © 2026 Vorapicks Ltd. All rights reserved
-            </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
-              <a href="/legal/terms" className="text-emerald-200 hover:text-white transition-colors">Terms of Service</a>
-              <a href="/legal/payments" className="text-emerald-200 hover:text-white transition-colors">Payments Policy</a>
-              <a href="/legal/privacy" className="text-emerald-200 hover:text-white transition-colors">Privacy Policy</a>
-              <a href="/legal/acceptable-use" className="text-emerald-200 hover:text-white transition-colors">Acceptable Use</a>
-              <a href="/legal/delivery" className="text-emerald-200 hover:text-white transition-colors">Delivery Policy</a>
-              <a href="/legal/returns-refunds" className="text-emerald-200 hover:text-white transition-colors">Returns &amp; Refunds</a>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 sm:gap-4">
-            <a
-              href="#"
-              className="text-emerald-200 hover:text-white transition-colors"
-              aria-label="Twitter"
-            >
-              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2s9 5 20 5a9.5 9.5 0 00-9-5.5c4.75 2.25 7-7 7-7a4.5 4.5 0 01-1.3-.2" />
-              </svg>
-            </a>
-            <a
-              href="#"
-              className="text-emerald-200 hover:text-white transition-colors"
-              aria-label="Facebook"
-            >
-              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M18 2h-3a6 6 0 00-6 6v3H7v4h2v8h4v-8h3l1-4h-4V8a2 2 0 012-2h3z" />
-              </svg>
-            </a>
-            <a
-              href="#"
-              className="text-emerald-200 hover:text-white transition-colors"
-              aria-label="Instagram"
-            >
-              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24">
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" fill="white" />
-                <circle cx="17.5" cy="6.5" r="1.5" fill="white" />
-              </svg>
-            </a>
-            <a
-              href="#"
-              className="text-emerald-200 hover:text-white transition-colors"
-              aria-label="YouTube"
-            >
-              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M23 4.3a3 3 0 00-2.1-2.1C18.9 2 12 2 12 2s-6.9 0-8.9.2a3 3 0 00-2.1 2.1C1 6.3 1 12 1 12s0 5.7.2 7.7a3 3 0 002.1 2.1c2 .2 8.9.2 8.9.2s6.9 0 8.9-.2a3 3 0 002.1-2.1C23 17.7 23 12 23 12s0-5.7-.2-7.7z" />
-                <path d="M9.5 15.5l5.5-3.5-5.5-3.5z" fill="white" />
-              </svg>
-            </a>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 text-emerald-300 text-xs sm:text-sm">
-            <a href="#" className="hover:text-white transition-colors">
-              Privacy Policy
-            </a>
-            <a href="#" className="hover:text-white transition-colors">
-              Terms of Service
-            </a>
-            <a href="#" className="hover:text-white transition-colors">
-              Contact
-            </a>
-          </div>
+        <div className="mt-14 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-white/55 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            © {new Date().getFullYear()} {SITE.legalName} ({SITE.rc}). All rights reserved.
+          </p>
+          <p>Made in Lagos, Nigeria 🇳🇬</p>
         </div>
       </div>
     </footer>

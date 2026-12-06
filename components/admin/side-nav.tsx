@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Image01Icon, Logout03Icon, UserGroupIcon } from '@hugeicons/core-free-icons'
+import { Image01Icon, Logout03Icon, Mail01Icon, UserGroupIcon } from '@hugeicons/core-free-icons'
 import { cn } from '@/lib/utils'
 import { adminSections, isSectionActive } from '@/components/admin/admin-nav'
 import { useAdminStore } from '@/components/admin/admin-store'
@@ -18,6 +18,7 @@ export default function SideNav() {
   const pending = profile.superAdmin ? admins.filter((a) => a.status === 'pending').length : 0
 
   const extra = [
+    { label: 'Website messages', href: '/admin/messages', icon: Mail01Icon, badge: 0 },
     { label: 'Admin team', href: '/admin/team', icon: UserGroupIcon, badge: pending },
     ...(profile.superAdmin ? [{ label: 'Home banner', href: '/admin/banner', icon: Image01Icon, badge: 0 }] : []),
   ]

@@ -175,3 +175,59 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Vorapicks website colours: the emerald / amber palette of the original site. */
+@theme {
+  --color-vp-primary: #064e3b;
+  --color-vp-primary-hover: #065f46;
+  --color-vp-deep: #022c22;
+  --color-vp-secondary: #059669;
+  --color-vp-accent: #fbbf24;
+  --color-vp-mint: #ecfdf5;
+  --color-vp-cream: #f9fafb;
+  --color-vp-sand: #f3f4f6;
+  --color-vp-ink: #111827;
+  --color-vp-muted: #4b5563;
+  --color-vp-line: #e5e7eb;
+  --color-vp-tomato: #dc2626;
+  --color-vp-sun: #f59e0b;
+  --animate-float: vp-float 6s ease-in-out infinite;
+}
+
+@keyframes vp-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+/* Sections fade up as they scroll into view (see components/site/reveal.tsx). */
+.vp-js .vp-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--vp-delay, 0ms);
+}
+.vp-js .vp-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vp-js .vp-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .animate-float {
+    animation: none;
+  }
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
+}

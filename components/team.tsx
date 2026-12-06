@@ -1,4 +1,4 @@
-'use client'
+import { Container, SectionHeading } from '@/components/site/ui'
 
 interface TeamMember {
   name: string
@@ -56,46 +56,35 @@ const teamMembers: TeamMember[] = [
 
 export default function Team() {
   return (
-    <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 bg-white">
-      <div className="max-w-6xl mx-auto">
-        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-center mb-3 sm:mb-4 text-slate-900 text-balance">
-          Leadership & Team
-        </h2>
-        <p className="text-center text-slate-600 mb-8 sm:mb-12 max-w-2xl mx-auto text-sm sm:text-base px-2">
-          Meet the talented team driving Vorapicks forward with diverse expertise in technology,
-          business, and operations.
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          {teamMembers.map((member) => (
-            <div key={member.name} className="p-4 sm:p-6 border border-slate-200 rounded-lg hover:shadow-lg transition bg-white">
-              <div className="flex items-start gap-3 sm:gap-4 mb-4">
-                <div className="w-14 sm:w-16 h-14 sm:h-16 bg-gradient-to-br from-emerald-200 to-emerald-400 rounded-full flex-shrink-0 flex items-center justify-center">
-                  <div className="text-xl sm:text-2xl font-bold text-emerald-700">{member.name.charAt(0)}</div>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-lg sm:text-2xl font-bold text-slate-900 truncate">{member.name}</h3>
-                  <p className="text-sm sm:text-base text-emerald-700 font-semibold line-clamp-1">{member.role}</p>
+    <section id="team" className="bg-white py-20 sm:py-28">
+      <Container>
+        <div className="vp-reveal">
+          <SectionHeading eyebrow="Our team" title="The people building Vorapicks." />
+        </div>
+        <div className="mt-12 grid gap-4 md:grid-cols-3">
+          {teamMembers.map((member, i) => (
+            <article key={member.name} className="vp-reveal flex flex-col rounded-lg border border-vp-line bg-vp-cream p-6" style={{ '--vp-delay': `${i * 80}ms` } as React.CSSProperties}>
+              <div className="flex items-center gap-4">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-vp-primary text-xl font-semibold text-vp-accent">
+                  {member.name.charAt(0)}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-vp-ink">{member.name}</h3>
+                  <p className="text-sm font-medium text-vp-secondary">{member.role}</p>
                 </div>
               </div>
-              <p className="text-xs sm:text-sm text-slate-600 mb-4 line-clamp-3">{member.background}</p>
-              <div>
-                <p className="text-xs font-semibold text-slate-700 mb-2">FOCUS AREAS</p>
-                <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                  {member.focus.map((item) => (
-                    <span
-                      key={item}
-                      className="text-xs bg-emerald-50 text-emerald-700 px-2 py-1 rounded whitespace-nowrap"
-                    >
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
+              <p className="mt-4 text-[15px] leading-6 text-vp-muted">{member.background}</p>
+              <ul className="mt-5 flex flex-wrap gap-1.5">
+                {member.focus.slice(0, 5).map((item) => (
+                  <li key={item} className="rounded-full bg-white px-2.5 py-1 text-xs text-vp-ink/75">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </article>
           ))}
         </div>
-      </div>
+      </Container>
     </section>
   )
 }

@@ -22,8 +22,9 @@ export const POLICIES = [
 // Shared frame for the policy pages: header, title, readable prose, contact.
 export default function LegalPage({ title, updated, intro, children }: { title: string; updated: string; intro: React.ReactNode; children: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-white">
+    <>
       <Header />
+      <main id="main" className="min-h-screen bg-white">
       <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
         <nav aria-label="Policies" className="mb-8 flex flex-wrap gap-2 text-sm">
           {POLICIES.map((p) => (
@@ -48,7 +49,8 @@ export default function LegalPage({ title, updated, intro, children }: { title: 
           </p>
         </section>
       </article>
+      </main>
       <Footer />
-    </main>
+    </>
   )
 }
