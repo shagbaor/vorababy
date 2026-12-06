@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PHOTOS } from '@/lib/site/content'
 import SiteShell from '@/components/site/site-shell'
 import { Locations, PageHero } from '@/components/site/sections'
 import { ButtonLink, Container } from '@/components/site/ui'
@@ -14,6 +15,7 @@ export default function LocationsPage() {
   return (
     <SiteShell>
       <PageHero
+        photo={PHOTOS.vegBaskets}
         eyebrow="Our locations"
         title="Starting in Lagos. Growing across Nigeria."
         text="Lagos State is our launch market. Explore the Mainland and Island areas we plan to serve first, and where we are heading next."

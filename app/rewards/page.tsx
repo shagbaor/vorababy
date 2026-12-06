@@ -3,7 +3,7 @@ import SiteShell from '@/components/site/site-shell'
 import StepsList from '@/components/site/steps-list'
 import { PageHero, Rewards } from '@/components/site/sections'
 import { Container, SectionHeading } from '@/components/site/ui'
-import { REWARDS, SITE, naira } from '@/lib/site/content'
+import { REWARDS, SITE, naira, PHOTOS } from '@/lib/site/content'
 
 const { qualifyingOrders: N, rewardOrder: R, windowDays: D, minSubtotal: MIN } = REWARDS
 
@@ -23,6 +23,7 @@ export default function RewardsPage() {
   return (
     <SiteShell>
       <PageHero
+        photo={PHOTOS.jollofRice}
         eyebrow="Vorapicks Rewards"
         title="We Reward You With Food, Not Points."
         text="No points to count and nothing to convert. Order what you love, and we say thank you with a meal."

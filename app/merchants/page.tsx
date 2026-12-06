@@ -2,11 +2,12 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { BarChart3, Check, ChefHat, Clock, Landmark, MapPin, ShieldCheck, Store, Tractor, Users } from 'lucide-react'
 import SiteShell from '@/components/site/site-shell'
-import { PageHero, PhoneShowcase } from '@/components/site/sections'
+import { PageHero } from '@/components/site/sections'
 import FaqList, { faqJsonLd } from '@/components/site/faq'
+import SitePhoto from '@/components/site/photo'
 import StepsList from '@/components/site/steps-list'
 import { ButtonLink, Container, SectionHeading } from '@/components/site/ui'
-import { LINKS } from '@/lib/site/content'
+import { LINKS, PHOTOS } from '@/lib/site/content'
 
 export const metadata: Metadata = {
   title: 'Become a Merchant: sell food and farm produce online',
@@ -27,11 +28,13 @@ const BENEFITS = [
 const TYPES = [
   {
     icon: ChefHat,
+    photo: PHOTOS.jollofRice,
     title: 'Restaurants merchant',
     text: 'Restaurants, cafés, food joints, cloud kitchens and independent food vendors.',
   },
   {
     icon: Tractor,
+    photo: PHOTOS.farmerHarvest,
     title: 'Farm / local markets merchant',
     text: 'Farmers, produce sellers, market traders, wholesalers, grocery stores and supermarkets.',
   },
@@ -63,6 +66,7 @@ export default function MerchantsPage() {
     <SiteShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(FAQS)) }} />
       <PageHero
+        photo={PHOTOS.marketVendor}
         eyebrow="Become a merchant"
         title="Take your business beyond the physical marketplace."
         text="Farmers, market traders, restaurants, grocery stores and food vendors: reach more customers with a free Vorapicks storefront, at the prices you set."
@@ -74,7 +78,6 @@ export default function MerchantsPage() {
           </ButtonLink>
         </div>
       </PageHero>
-      <PhoneShowcase />
 
       <section className="bg-white py-20 sm:py-28">
         <Container>
@@ -103,6 +106,7 @@ export default function MerchantsPage() {
           <div className="mt-12 grid gap-5 md:grid-cols-2">
             {TYPES.map((t) => (
               <div key={t.title} className="vp-reveal overflow-hidden rounded-xl border border-vp-line bg-white">
+                <SitePhoto photo={t.photo} className="aspect-[16/9]" />
                 <div className="p-6 sm:p-8">
                   <span className="flex size-11 items-center justify-center rounded-xl bg-vp-mint text-vp-primary">
                     <t.icon className="size-5" aria-hidden />

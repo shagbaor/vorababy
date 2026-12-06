@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { PHOTOS } from '@/lib/site/content'
 import SiteShell from '@/components/site/site-shell'
 import FaqList from '@/components/site/faq'
 import { FairPrice, PageHero } from '@/components/site/sections'
@@ -51,6 +52,7 @@ export default function FairPricePage() {
   return (
     <SiteShell>
       <PageHero
+        photo={PHOTOS.freshProduce}
         eyebrow="Our commitment"
         title="Good Food. Fair Prices. No Surprises."
         text="Transparent pricing is at the heart of Vorapicks. Customers deserve fair prices, and merchants deserve to stay in control of their businesses."

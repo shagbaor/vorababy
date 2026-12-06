@@ -3,7 +3,8 @@ import { ArrowRight, Bike, Check, Gift, Leaf, Receipt, Search, ShoppingBag, Smil
 import { AUDIENCE_ICONS, SERVICE_ICONS } from '@/components/site/icons'
 import { ButtonLink, Container, SectionHeading } from '@/components/site/ui'
 import LagosMapLoader from '@/components/site/lagos-map-loader'
-import { AREAS, AUDIENCES, EXPANSION, FAIR_PRICE, LINKS, REWARDS, SERVICES, STEPS, naira } from '@/lib/site/content'
+import { AREAS, AUDIENCES, EXPANSION, FAIR_PRICE, LINKS, PHOTOS, REWARDS, SERVICE_PHOTOS, SERVICES, STEPS, naira, type Photo } from '@/lib/site/content'
+import SitePhoto from '@/components/site/photo'
 import { cn } from '@/lib/utils'
 
 // The look follows the original vorapicks.com: white and light-grey bands,
@@ -157,6 +158,35 @@ export function WhatIs() {
 }
 
 // ---------------------------------------------------------------------------
+// The people behind the food: a photo strip.
+
+const PEOPLE: { photo: Photo; label: string }[] = [
+  { photo: PHOTOS.cassavaHarvest, label: 'Farmers' },
+  { photo: PHOTOS.tomatoSeller, label: 'Market traders' },
+  { photo: PHOTOS.marketVendor, label: 'Food vendors' },
+  { photo: PHOTOS.groceryShopper, label: 'Shoppers' },
+]
+
+export function PhotoStrip() {
+  return (
+    <section className={cn('bg-white pt-0', band)} aria-label="The people Vorapicks connects">
+      <Container>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {PEOPLE.map((p, i) => (
+            <figure key={p.label} className="vp-reveal relative overflow-hidden rounded-lg" style={{ '--vp-delay': `${i * 80}ms` } as React.CSSProperties}>
+              <SitePhoto photo={p.photo} className="aspect-[4/5] transition duration-500 hover:scale-[1.03]" />
+              <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 pt-10 pb-3 text-sm font-semibold text-white sm:px-4 sm:text-base">
+                {p.label}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </Container>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // 3. Services
 
 export function Services({ detailed = false }: { detailed?: boolean }) {
@@ -173,11 +203,21 @@ export function Services({ detailed = false }: { detailed?: boolean }) {
           {SERVICES.map((s) => {
             const Icon = SERVICE_ICONS[s.key]
             return (
-              <article key={s.key} id={s.key} className="vp-reveal rounded-lg border border-slate-200 bg-white p-4 transition hover:shadow-lg sm:p-6">
-                <span className="flex size-11 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800">
-                  <Icon className="size-5" aria-hidden />
-                </span>
-                <h3 className="mt-4 mb-2 text-lg font-bold text-slate-900 sm:text-2xl">{s.title}</h3>
+              <article key={s.key} id={s.key} className="vp-reveal flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition hover:shadow-lg">
+                <div className="relative">
+                  {SERVICE_PHOTOS[s.key] ? (
+                    <SitePhoto photo={SERVICE_PHOTOS[s.key]!} className="aspect-[16/10]" />
+                  ) : (
+                    <div className="flex aspect-[16/10] items-center justify-center bg-emerald-900">
+                      <Icon className="size-16 text-amber-400" strokeWidth={1.5} aria-hidden />
+                    </div>
+                  )}
+                  <span className="absolute -bottom-5 left-4 flex size-11 items-center justify-center rounded-lg border border-white bg-emerald-50 text-emerald-800 shadow-md sm:left-6">
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                </div>
+                <div className="flex-1 p-4 pt-8 sm:p-6 sm:pt-9">
+                <h3 className="mb-2 text-lg font-bold text-slate-900 sm:text-2xl">{s.title}</h3>
                 <p className="mb-4 text-sm text-slate-600 sm:text-base">{s.summary}</p>
                 <ul className="space-y-1.5 sm:space-y-2">
                   {s.points.map((p) => (
@@ -187,6 +227,7 @@ export function Services({ detailed = false }: { detailed?: boolean }) {
                     </li>
                   ))}
                 </ul>
+                </div>
               </article>
             )
           })}
@@ -656,13 +697,30 @@ function AppleIcon() {
 // ---------------------------------------------------------------------------
 // Page hero for inner pages: the original centred hero.
 
-export function PageHero({ eyebrow, title, text, children }: { eyebrow?: string; title: React.ReactNode; text?: React.ReactNode; children?: React.ReactNode }) {
+export function PageHero({
+  eyebrow,
+  title,
+  text,
+  children,
+  photo,
+}: {
+  eyebrow?: string
+  title: React.ReactNode
+  text?: React.ReactNode
+  children?: React.ReactNode
+  photo?: Photo
+}) {
   return (
     <section className="border-b border-gray-100 bg-white px-4 py-12 sm:px-6 sm:py-20 lg:px-8">
       <div className="vp-reveal mx-auto max-w-4xl text-center">
         <SectionHeading as="h1" eyebrow={eyebrow} title={title} text={text} />
         {children && <div className="mt-8 flex justify-center">{children}</div>}
       </div>
+      {photo && (
+        <div className="mx-auto mt-10 max-w-6xl overflow-hidden rounded-xl shadow-xl sm:mt-14 sm:rounded-2xl">
+          <SitePhoto photo={photo} eager className="aspect-[4/3] sm:aspect-[21/9]" />
+        </div>
+      )}
     </section>
   )
 }

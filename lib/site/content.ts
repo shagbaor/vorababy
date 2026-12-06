@@ -172,3 +172,30 @@ export const REWARDS = {
 }
 
 export const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`
+
+// ---------------------------------------------------------------------------
+// Photos (in public/site/photos). Swap a file or change `src` to update a
+// picture everywhere it is used.
+
+export type Photo = { src: string; alt: string; position?: string }
+
+export const PHOTOS = {
+  groceryShopper: { src: '/site/photos/grocery-shopper.jpg', alt: 'A shopper choosing fresh tomatoes in a grocery store', position: '50% 40%' },
+  cassavaHarvest: { src: '/site/photos/cassava-harvest.jpg', alt: 'Farmers harvesting cassava into woven baskets' },
+  jollofRice: { src: '/site/photos/jollof-rice.jpg', alt: 'A plate of jollof rice with grilled chicken and fried plantain' },
+  tomatoSeller: { src: '/site/photos/tomato-seller.jpg', alt: 'A market trader selling fresh tomatoes at her stall', position: '50% 30%' },
+  foodSpread: { src: '/site/photos/food-spread.jpg', alt: 'Jollof rice, grilled chicken and fresh vegetables' },
+  produceStall: { src: '/site/photos/produce-stall.jpg', alt: 'A market stall piled with fruit and vegetables' },
+  freshProduce: { src: '/site/photos/fresh-produce.jpg', alt: 'Tomatoes, peppers, onions, pineapples and mangoes at a market' },
+  vegBaskets: { src: '/site/photos/veg-baskets.jpg', alt: 'Baskets of tomatoes, peppers, cabbage, yams and potatoes' },
+  farmerHarvest: { src: '/site/photos/farmer-harvest.jpg', alt: 'A smiling farmer carrying a crate of freshly harvested vegetables', position: '50% 35%' },
+  marketVendor: { src: '/site/photos/market-vendor.jpg', alt: 'A smiling market vendor selling fresh fish and vegetables', position: '60% 40%' },
+} satisfies Record<string, Photo>
+
+export const SERVICE_PHOTOS: Partial<Record<ServiceKey, Photo>> = {
+  food: PHOTOS.jollofRice,
+  grocery: PHOTOS.groceryShopper,
+  agri: PHOTOS.cassavaHarvest,
+  restaurant: PHOTOS.foodSpread,
+  vendor: PHOTOS.tomatoSeller,
+}

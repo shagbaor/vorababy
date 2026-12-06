@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PHOTOS } from '@/lib/site/content'
 import SiteShell from '@/components/site/site-shell'
 import { AppButtons, HowItWorks, JoinPanels, PageHero, Services } from '@/components/site/sections'
 
@@ -13,6 +14,7 @@ export default function ServicesPage() {
   return (
     <SiteShell>
       <PageHero
+        photo={PHOTOS.foodSpread}
         eyebrow="Our services"
         title="A complete marketplace for food and agricultural commerce."
         text="Vorapicks brings meals, groceries and farm produce together with the merchants who sell them and the riders who deliver them."

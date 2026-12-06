@@ -3,7 +3,7 @@ import SiteShell from '@/components/site/site-shell'
 import Team from '@/components/team'
 import { FairPrice, PageHero, Vision, WhatIs } from '@/components/site/sections'
 import { Container } from '@/components/site/ui'
-import { SITE } from '@/lib/site/content'
+import { SITE, PHOTOS } from '@/lib/site/content'
 
 export const metadata: Metadata = {
   title: 'About Vorapicks',
@@ -16,6 +16,7 @@ export default function AboutPage() {
   return (
     <SiteShell>
       <PageHero
+        photo={PHOTOS.cassavaHarvest}
         eyebrow="About Vorapicks"
         title="Connecting people to the people who feed them."
         text="Our mission is to connect people to the businesses and individuals who grow, sell, prepare and deliver their food."

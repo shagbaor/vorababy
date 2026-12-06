@@ -31,11 +31,13 @@ export const metadata: Metadata = {
     siteName: 'Vorapicks',
     title: 'Vorapicks | Everything Food. Everything Local. All in One Place.',
     description: SITE.description,
+    images: [{ url: '/site/og-image.jpg', width: 1200, height: 630, alt: 'Jollof rice, grilled chicken and fresh vegetables' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Vorapicks | Everything Food. Everything Local.',
     description: SITE.description,
+    images: ['/site/og-image.jpg'],
   },
   icons: {
     icon: [{ url: '/site/logo-192.png', type: 'image/png', sizes: '192x192' }],
