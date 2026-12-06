@@ -23,10 +23,10 @@ export default function CTASection() {
 
             <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full sm:w-auto">
               <a
-                href="#"
+                href="https://app.vorapicks.com"
                 className="w-full sm:w-auto flex items-center justify-center gap-3 bg-white text-emerald-900 px-5 sm:px-6 py-3 sm:py-3 rounded-full font-semibold hover:bg-gray-100 active:bg-gray-200 transition-colors text-sm sm:text-base min-h-[44px] sm:min-h-[48px]"
               >
-                Coming Soon
+                Open Vorapicks
               </a>
               <a
                 href="#"

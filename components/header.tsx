@@ -41,9 +41,12 @@ export default function Header() {
                 {item.label}
               </a>
             ))}
-            <button className="bg-emerald-900 text-white px-5 sm:px-6 py-2 rounded-full text-sm font-medium hover:bg-emerald-800 transition-colors">
-              Download App
-            </button>
+            <a href="https://app.vorapicks.com" className="text-emerald-900 text-sm font-semibold hover:text-emerald-700 transition-colors">
+              Log in
+            </a>
+            <a href="https://app.vorapicks.com" className="bg-emerald-900 text-white px-5 sm:px-6 py-2 rounded-full text-sm font-medium hover:bg-emerald-800 transition-colors">
+              Sign up
+            </a>
           </nav>
 
           {/* Mobile Menu Button */}
@@ -77,9 +80,12 @@ export default function Header() {
                 {item.label}
               </a>
             ))}
-            <button className="w-full bg-emerald-900 text-white px-4 py-2.5 rounded-full font-medium hover:bg-emerald-800 transition-colors text-sm">
-              Download App
-            </button>
+            <a href="https://app.vorapicks.com" className="block w-full bg-emerald-900 text-white px-4 py-2.5 rounded-full font-medium hover:bg-emerald-800 transition-colors text-sm text-center">
+              Sign up
+            </a>
+            <a href="https://app.vorapicks.com" className="block w-full border border-emerald-900 text-emerald-900 px-4 py-2.5 rounded-full font-medium hover:bg-emerald-50 transition-colors text-sm text-center">
+              Log in
+            </a>
           </nav>
         )}
       </div>

@@ -17,10 +17,10 @@ export default function Hero() {
         {/* Download Buttons */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 w-full sm:w-auto px-2 sm:px-0">
           <a
-            href="#"
-            className="w-full sm:w-auto flex items-center justify-center gap-3 bg-black text-white px-6 sm:px-8 py-3.5 sm:py-4 rounded-full font-medium hover:bg-gray-900 active:bg-gray-800 transition-colors text-sm sm:text-base min-h-[44px] sm:min-h-[48px]"
+            href="https://app.vorapicks.com"
+            className="w-full sm:w-auto flex items-center justify-center gap-3 bg-emerald-900 text-white px-6 sm:px-8 py-3.5 sm:py-4 rounded-full font-medium hover:bg-emerald-800 active:bg-emerald-950 transition-colors text-sm sm:text-base min-h-[44px] sm:min-h-[48px]"
           >
-            Coming Soon
+            Get started
           </a>
           <a
             href="#"
@@ -29,6 +29,12 @@ export default function Hero() {
             Join Early Investors
           </a>
         </div>
+        <p className="mt-5 text-sm text-gray-600">
+          {'Buyer, seller or rider? Already have an account? '}
+          <a href="https://app.vorapicks.com" className="font-semibold text-emerald-900 underline underline-offset-4 hover:text-emerald-700">
+            Log in
+          </a>
+        </p>
       </div>
     </section>
   )
