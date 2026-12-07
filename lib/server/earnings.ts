@@ -70,7 +70,7 @@ function sellerLines(orders: Doc[], topUps: Map<string, FirebaseFirestore.Docume
     if (topUpKobo > 0) {
       const t = o.rewardTopUpRef ? topUps.get(o.rewardTopUpRef) : undefined
       const s = o.rewardTopUpStatus as string | null
-      const rStatus: PayoutStatus = refunded && s !== 'paid' ? 'refunded' : s === 'paid' ? 'paid' : s === 'processing' ? 'processing' : s === 'failed' || s === 'awaiting_account' ? 'failed' : 'pending'
+      const rStatus: PayoutStatus = s === 'cancelled' || (refunded && s !== 'paid') ? 'refunded' : s === 'paid' ? 'paid' : s === 'processing' ? 'processing' : s === 'failed' || s === 'awaiting_account' ? 'failed' : 'pending'
       lines.push({
         id: `reward-${d.id}`,
         kind: 'reward',
@@ -83,7 +83,7 @@ function sellerLines(orders: Doc[], topUps: Map<string, FirebaseFirestore.Docume
           rStatus === 'paid'
             ? 'Vorapicks paid you the value of the free item the customer redeemed.'
             : rStatus === 'pending'
-              ? 'Vorapicks sends this as soon as the order is completed.'
+              ? 'Vorapicks sends this as soon as the customer has paid.'
               : s === 'awaiting_account'
                 ? 'Add your bank account to receive this. We send it automatically once you do.'
                 : rStatus === 'failed'

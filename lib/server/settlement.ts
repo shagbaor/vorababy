@@ -64,7 +64,8 @@ async function subaccountsFor(storeIds: string[]) {
 export async function checkoutSplit(drafts: OrderDraft[], reference: string, totalKobo: number) {
   const codes = await subaccountsFor([...new Set(drafts.map((d) => d.storeId))])
   const shares = new Map<string, number>()
-  // With a reward, part of the seller's share is paid by Vorapicks after delivery.
+  // With a reward, part of the seller's share is paid by Vorapicks by
+  // transfer as soon as the payment succeeds (see payRewardTopUp).
   for (const d of drafts) shares.set(codes.get(d.storeId)!, (shares.get(codes.get(d.storeId)!) ?? 0) + d.sellerPayoutKobo - (d.rewardTopUpKobo ?? 0))
   const sellerTotal = [...shares.values()].reduce((n, v) => n + v, 0)
   if (sellerTotal > totalKobo) throw new ApiError('validation_failed', 'This promo code cannot be used on this order', { promoCode: 'Not valid for this order' })
@@ -147,14 +148,15 @@ export async function retryRiderPayouts() {
 // ---- Reward top-ups --------------------------------------------------------
 // When a buyer uses a Vorapicks Rewards free item, they pay less than the
 // seller's share, so the Paystack split gives the seller what it can and
-// Vorapicks transfers the rest once the order is completed.
-// orders/{id}.rewardTopUpStatus: due | awaiting_account | processing | paid | failed
+// Vorapicks transfers the rest from its own funds as soon as the payment
+// succeeds and the order is placed. Nothing is held until delivery.
+// orders/{id}.rewardTopUpStatus: due | awaiting_account | processing | paid | failed | cancelled
 
 export async function payRewardTopUp(orderId: string) {
   const ref = db().collection('orders').doc(orderId)
   const claim = await db().runTransaction(async (tx) => {
     const o = (await tx.get(ref)).data()
-    if (!o || o.status !== 'completed' || !(o.rewardTopUpKobo > 0)) return null
+    if (!o || o.paymentStatus !== 'paid' || o.status === 'cancelled' || !(o.rewardTopUpKobo > 0)) return null
     if (['processing', 'paid'].includes(o.rewardTopUpStatus)) return null
     const attempts = ((o.rewardTopUpAttempts as number | undefined) ?? 0) + 1
     if (attempts > MAX_ATTEMPTS) return null
@@ -209,7 +211,7 @@ export async function retryRewardTopUps() {
   const due = await db().collection('orders').where('rewardTopUpStatus', 'in', ['due', 'failed', 'awaiting_account']).limit(50).get()
   let n = 0
   for (const d of due.docs) {
-    if (d.get('status') !== 'completed') continue
+    if (d.get('paymentStatus') !== 'paid' || d.get('status') === 'cancelled') continue
     await payRewardTopUp(d.id).catch((error) => console.error('Reward top-up retry', d.id, error))
     n += 1
   }

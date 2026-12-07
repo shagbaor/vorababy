@@ -129,10 +129,14 @@ export function writeOrders(tx: Transaction, prepared: Awaited<ReturnType<typeof
   return ids
 }
 
+// Runs once the payment has succeeded and the orders exist: tells the seller
+// and buyer, and pays the seller the Vorapicks-funded part of a reward order
+// straight away (nothing waits for delivery).
 export async function notifyNewOrders(orderIds: string[]) {
   const orders = await db().getAll(...orderIds.map((id) => db().collection('orders').doc(id)))
   await Promise.all(
     orders.map(async (o) => {
+      if ((o.get('rewardTopUpKobo') ?? 0) > 0) await payRewardTopUp(o.id).catch((error) => console.error('Reward top-up', o.id, error))
       await notify(o.get('storeId'), 'new_order', 'New order received', `${o.get('buyerName')} · ${o.get('itemCount')} item${o.get('itemCount') === 1 ? '' : 's'}`, { orderId: o.id })
       await notify(o.get('buyerId'), 'order_status', 'Order placed', `${o.id}: payment received. We will let you know when ${o.get('storeName')} confirms it.`, { orderId: o.id })
     }),
@@ -203,6 +207,7 @@ export async function completeOrder(orderId: string, by: { uid: string; role: 'b
     return o
   })
   if (order.riderId) await payRider(orderId).catch((error) => console.error('Rider payout', orderId, error))
+  // Normally already paid at placement; this retries one that failed.
   if (order.rewardTopUpKobo > 0) await payRewardTopUp(orderId).catch((error) => console.error('Reward top-up', orderId, error))
   await announceProgress(order.buyerId, orderId)
 }
@@ -225,11 +230,20 @@ export async function refundOrder(orderId: string, by: { uid: string; role: 'buy
     }
     const viaPaystack = Boolean(o.paymentRef) && ['card', 'bank_transfer'].includes(o.paymentMethod)
     const now = Timestamp.now()
+    // A reward top-up not yet sent is no longer due; one already sent stays
+    // with the seller (Vorapicks' own money) and is flagged for the team.
+    const topUpSent = ['processing', 'paid'].includes(o.rewardTopUpStatus)
+    const topUpDue = (o.rewardTopUpKobo ?? 0) > 0 && !topUpSent
     tx.update(ref, {
       paymentStatus: 'refunded',
       ...(o.escrowStatus ? { escrowStatus: 'refunded' } : {}),
       refundStatus: viaPaystack ? 'processing' : 'manual',
-      ...(viaPaystack ? {} : { flagged: true, flagReason: 'Refund the buyer manually (older order)' }),
+      ...(topUpDue ? { rewardTopUpStatus: 'cancelled' } : {}),
+      ...(viaPaystack
+        ? topUpSent
+          ? { flagged: true, flagReason: 'Cancelled after the reward top-up was paid to the seller: recover it if needed' }
+          : {}
+        : { flagged: true, flagReason: 'Refund the buyer manually (older order)' }),
       status: 'cancelled',
       cancelReason: reason,
       cancelledBy: by.role,

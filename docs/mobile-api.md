@@ -465,7 +465,7 @@ There is **no wallet and no balance** on Vorapicks, for anyone. Sellers are paid
   "nextCursor": null }
 ```
 
-Totals count only `paid` lines. `reward` lines are Vorapicks paying the seller the value of a free item a customer redeemed.
+Totals count only `paid` lines. `reward` lines are Vorapicks paying the seller the value of a free item a customer redeemed. It is sent from Vorapicks' own funds as soon as the buyer's payment succeeds, not after delivery.
 
 ## 12. Notifications
 
