@@ -190,6 +190,7 @@ export const PHOTOS = {
   vegBaskets: { src: '/site/photos/veg-baskets.jpg', alt: 'Baskets of tomatoes, peppers, cabbage, yams and potatoes' },
   farmerHarvest: { src: '/site/photos/farmer-harvest.jpg', alt: 'A smiling farmer carrying a crate of freshly harvested vegetables', position: '50% 35%' },
   marketVendor: { src: '/site/photos/market-vendor.jpg', alt: 'A smiling market vendor selling fresh fish and vegetables', position: '60% 40%' },
+  vorapicksRider: { src: '/site/photos/vorapicks-rider.jpg', alt: 'A Vorapicks rider on a motorbike carrying a branded green delivery bag', position: '50% 55%' },
 } satisfies Record<string, Photo>
 
 export const SERVICE_PHOTOS: Partial<Record<ServiceKey, Photo>> = {
@@ -198,4 +199,5 @@ export const SERVICE_PHOTOS: Partial<Record<ServiceKey, Photo>> = {
   agri: PHOTOS.cassavaHarvest,
   restaurant: PHOTOS.foodSpread,
   vendor: PHOTOS.tomatoSeller,
+  delivery: PHOTOS.vorapicksRider,
 }
