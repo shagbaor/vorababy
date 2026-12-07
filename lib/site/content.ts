@@ -194,7 +194,7 @@ export const PHOTOS = {
 } satisfies Record<string, Photo>
 
 export const SERVICE_PHOTOS: Partial<Record<ServiceKey, Photo>> = {
-  food: PHOTOS.marketVendor,
+  food: PHOTOS.jollofRice,
   grocery: PHOTOS.groceryShopper,
   agri: PHOTOS.cassavaHarvest,
   restaurant: PHOTOS.foodSpread,
