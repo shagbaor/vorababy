@@ -19,8 +19,8 @@ export default function ReturnsRefundsPolicy() {
             when something goes wrong with your order.
           </p>
           <p className="mt-3">
-            Refunds are always paid back to the card or bank account you paid with, through our payment processor, Paystack. Vorapicks does not keep wallets or
-            store balances.
+            Refunds are paid back the way you paid: to your card or bank account through our payment processor, Paystack, or to your Vorapicks Wallet if you
+            paid from it.
           </p>
         </>
       }

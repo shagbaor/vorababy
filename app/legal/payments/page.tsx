@@ -11,18 +11,18 @@ export default function PaymentsPolicy() {
   return (
     <LegalPage
       title="Payments Policy"
-      updated="6 December 2026"
+      updated="7 December 2026"
       intro={
         <p>
           This policy explains how you pay on Vorapicks, where your money goes, and how sellers and riders are paid. All payments are processed by Paystack, a
-          licensed payment processor. {COMPANY.name} does not hold money on behalf of buyers, sellers or riders, and does not offer wallets or stored balances.
+          licensed payment processor. Buyers may keep a spend-only Vorapicks Wallet (section 10). {COMPANY.name} does not hold money for sellers or riders.
         </p>
       }
     >
       <section>
         <h2>1. How you pay</h2>
         <ul>
-          <li>You pay for each order in the Vorapicks app or website, before it is sent to the seller, by debit or credit card or by bank transfer.</li>
+          <li>You pay for each order in the Vorapicks app or website, before it is sent to the seller, by debit or credit card, by bank transfer, or from your Vorapicks Wallet.</li>
           <li>Card and bank details are entered on Paystack’s secure payment page. Vorapicks never sees or stores your full card number.</li>
           <li>
             If you choose to save a card, Paystack gives us a secure token so you can pay with it again. When you add a card, Paystack may charge ₦50 to check
@@ -58,7 +58,7 @@ export default function PaymentsPolicy() {
             processing fees.
           </li>
         </ul>
-        <p>If you buy from more than one shop in one payment, each shop receives its own share of that payment.</p>
+        <p>If you buy from more than one shop in one payment, each shop receives its own share of that payment. When you pay from your Vorapicks Wallet, Vorapicks sends each seller their share by bank transfer straight away.</p>
       </section>
 
       <section>
@@ -77,7 +77,7 @@ export default function PaymentsPolicy() {
         <h2>5. Sellers</h2>
         <ul>
           <li>To sell on Vorapicks, a seller must verify their identity and business and add a bank account in their own or their business’s name.</li>
-          <li>The seller’s Paystack subaccount is set up from that bank account. Changing the bank account in the app updates the subaccount.</li>
+          <li>The seller’s Paystack subaccount is set up from that bank account. Changing the bank account in the app updates the subaccount and needs the seller’s withdrawal PIN.</li>
           <li>Sellers can see each order’s amount, commission and payout in the app.</li>
         </ul>
       </section>
@@ -93,7 +93,7 @@ export default function PaymentsPolicy() {
       <section>
         <h2>7. Refunds</h2>
         <p>
-          Refunds are paid back to the card or bank account you paid with, through Paystack. When a refund is due, and how to ask for one, is explained in
+          Refunds are paid back to the card or bank account you paid with, through Paystack, or to your Vorapicks Wallet if you paid from it. When a refund is due, and how to ask for one, is explained in
           our <Link className="text-emerald-700 underline" href="/legal/returns-refunds">Returns &amp; Refunds Policy</Link>.
         </p>
       </section>
@@ -116,6 +116,19 @@ export default function PaymentsPolicy() {
           with your order number.
         </p>
       </section>
+      <section>
+        <h2>10. Vorapicks Wallet (buyers)</h2>
+        <ul>
+          <li>
+            Buyers can top up a Vorapicks Wallet by bank transfer to their own account number (provided through Paystack and its partner bank) or by card.
+            Top-ups appear in the wallet once Paystack confirms them.
+          </li>
+          <li>The wallet is spend-only: the balance can be used to pay for Vorapicks orders. It cannot be withdrawn to a bank or sent to another user.</li>
+          <li>If an order paid from the wallet is cancelled or refunded, the money goes back to the wallet.</li>
+          <li>The balance does not earn interest. If you want to close your account while money remains in your wallet, contact support and we will help.</li>
+        </ul>
+      </section>
+
     </LegalPage>
   )
 }

@@ -109,7 +109,7 @@ export default function AcceptableUsePolicy() {
             Each payment is split by Paystack at the moment it is made: the seller’s share goes directly to the seller’s verified bank account, and Vorapicks
             receives its commission and the delivery and service fees. See our <Link className="text-emerald-700 underline" href="/legal/payments">Payments Policy</Link>.
           </li>
-          <li>Vorapicks does not offer wallets or stored balances, and money cannot be sent between users.</li>
+          <li>The Vorapicks Wallet is spend-only: it cannot be withdrawn, and money cannot be sent between users.</li>
         </ul>
       </section>
 

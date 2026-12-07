@@ -123,7 +123,7 @@ All sign-in happens in the app with Firebase Authentication; the API never sees 
 | `POST /me` | ✅ (shape below from Stage 1) | Register: `{ "role": "buyer"\|"seller"\|"rider", "name", "email"?, "phone"? }` → `201`. `409 conflict` if already registered. The role cannot be changed later. |
 | `PATCH /me` | ✅ | `{ "name"?, "phone"?, "email"?, "avatarFileId"? }` (Edit Profile) |
 | `PATCH /me/preferences` | ✅ | `{ "shoppingMode": "restaurants"\|"farm"\|"all" }` (What are you shopping for today? / Skip) and notification settings: `{ "notifications": { "orderUpdates": true, "promotions": false, "news": false, "sms": true } }` |
-| `DELETE /me` | ✅ | Delete account (Apple and Google require it). Refused with `409` and a message to show while there is money in the wallet, an order in progress (bought, sold or being delivered), a withdrawal on its way, or an open split. Then the login, profile, saved cards, addresses and store or rider record are removed; past orders and wallet history are kept as financial records. Sign the user out afterwards. |
+| `DELETE /me` | ✅ | Delete account (Apple and Google require it). Refused with `409` and a message to show while there is money in the buyer's wallet, an order in progress (bought, sold or being delivered), or an open split. Then the login, profile, saved cards, addresses and store or rider record are removed; past orders and wallet history are kept as financial records. Sign the user out afterwards. |
 
 `GET /me` response (from Stage 1):
 
@@ -208,7 +208,10 @@ Figma has no screens for typing the NIN / RC number, the selfie, or the result y
 | --- | --- | --- |
 | `GET /banks` *public* | ✅ | Nigerian banks for the bank picker: `[{ "code": "058", "name": "GTBank" }]` |
 | `POST /banks/resolve` | ✅ | `{ "bankCode", "accountNumber" }` → `{ "accountName" }`. Show the name for the user to confirm ("We'll verify the account"). |
-| `PUT /me/payout-account` | ✅ | `{ "bankCode", "accountNumber" }`. The server resolves and stores the verified name; it cannot be typed in. |
+| `PUT /me/payout-account` | ✅ | `{ "bankCode", "accountNumber", "pin"? }`. The server resolves and stores the verified name; it cannot be typed in. **Changing** an existing account needs `pin` (the withdrawal PIN); without a PIN set it answers `409 Create a withdrawal PIN first`. Wrong PIN: `422` with tries left; 5 wrong tries lock it for 30 minutes (`429`). The user is notified of the change. |
+| `GET /me/withdrawal-pin` | ✅ | `{ "hasPin", "setAt", "lockedUntil" }` (never the PIN) |
+| `PUT /me/withdrawal-pin` | ✅ | `{ "pin", "currentPin"? }`: create, or change with the current PIN. "Forgot PIN": sign in again, then set a new one within 5 minutes without `currentPin`. |
+| `DELETE /me/withdrawal-pin` | ✅ | `{ "currentPin" }` |
 
 ### Saved addresses (buyer Profile → Saved Addresses)
 
@@ -443,19 +446,20 @@ The other side gets a push `type: "message"` with `conversationId` and `orderId`
 
 ---
 
-## 11. Wallet, top-up and withdrawals
+## 11. Buyer wallet (spend-only)
 
-Figma: *VORAPICKS WALLET, ADD MONEY TO VORAPICK WALLET, CREDIT/DEBIT HISTORY, Withdraw Earnings, Withdrawal Initiated!*
+Figma: *VORAPICKS WALLET, ADD MONEY TO VORAPICK WALLET, CREDIT/DEBIT HISTORY*
 
-All ✅ live.
+Buyers only. The balance pays for orders; it cannot be withdrawn or sent to anyone. Sellers are paid by the Paystack split (or, for wallet orders, by transfer straight away); riders by transfer after each delivery.
 
 | Endpoint | Screen | Notes |
 | --- | --- | --- |
-| `GET /wallet` | Wallet header | `balanceKobo`, `totalAddedKobo`, `topUpCount`, `totalSpentKobo`, `orderCount`, `pendingKobo` (sellers/riders: money waiting for buyer confirmation) |
-| `GET /wallet/transactions?type=all\|credit\|debit&cursor=` | Wallet History, credit/debit tabs | `[{ "id", "type": "credit"\|"debit", "kind": "top_up"\|"order_payment"\|"refund"\|"sale"\|"delivery_pay"\|"bonus"\|"withdrawal"\|"split_share", "amountKobo", "description": "Order #ORD-2026-0388 Payment", "createdAt" }]` |
-| `POST /wallet/top-up` | Add Money → Continue | `{ "amountKobo": 500000, "method": "card"\|"bank_transfer", "savedCardId"? }`. Same flow as checkout; minimum ₦100. |
-| `POST /wallet/withdraw` | Withdraw Earnings | Sellers and riders: `{ "amountKobo" }` to the verified payout account. Fee shown first via `GET /wallet/withdraw/quote?amountKobo=`. |
-| `GET /wallet/withdrawals` | | `status`: `processing` → `paid` or `failed` (money returned to the wallet) |
+| `GET /wallet` | Wallet header | `balanceKobo`, `totalAddedKobo`, `topUpCount`, `totalSpentKobo` (after refunds), `orderCount`, `fundingAccount` (`{ bankName, accountNumber, accountName }` or `null`), `minTopUpKobo`, `enabled`, `spendOnly: true` |
+| `POST /wallet/account` | Add Money → Bank Transfer | The buyer's own account number (a Paystack dedicated virtual account), created on first call; the same one afterwards. Needs a first and last name and a phone number on the profile (`422` says which). Any transfer to it is added to the wallet automatically (webhook) and the buyer gets a `payment` notification. |
+| `POST /wallet/top-up` | Add Money → Card → amount | `{ "amountKobo": 500000, "savedCardId"? }`. Card only; same flow as checkout (`authorizationUrl`, then poll `GET /payments/{reference}`). Minimum ₦100. |
+| `GET /wallet/transactions?limit=` | Wallet History | `[{ "id", "type": "credit"\|"debit", "kind": "top_up"\|"order_payment"\|"refund", "amountKobo", "description", "orderId", "balanceAfterKobo", "createdAt" }]` |
+
+Paying: `POST /checkout` with `"paymentMethod": "wallet"` (see section 7). A cancelled wallet order is refunded to the wallet. `DELETE /me` is refused while the wallet has money in it.
 
 **Live balance:** `users/{uid}` has `walletBalanceKobo`.
 

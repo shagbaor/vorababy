@@ -59,10 +59,10 @@ export default function TermsOfService() {
       <section>
         <h2>4. Payments</h2>
         <ul>
-          <li>Payments are made by card or bank transfer and processed by Paystack.</li>
+          <li>Payments are made by card or bank transfer, processed by Paystack, or from your spend-only Vorapicks Wallet.</li>
           <li>
             Each payment is split at the moment it is made: the seller’s share goes directly to the seller through Paystack, and Vorapicks receives its
-            commission and the delivery and service fees. Vorapicks does not hold funds for users and does not offer wallets or stored balances.
+            commission and the delivery and service fees. Buyers may keep a spend-only Vorapicks Wallet, which cannot be withdrawn; Vorapicks does not hold funds for sellers or riders.
           </li>
           <li>
             Full details are in our <Link className={link} href="/legal/payments">Payments Policy</Link>.
