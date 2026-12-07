@@ -161,10 +161,10 @@ export function WhatIs() {
 // The people behind the food: a photo strip.
 
 const PEOPLE: { photo: Photo; label: string }[] = [
-  { photo: PHOTOS.cassavaHarvest, label: 'Farmers' },
-  { photo: PHOTOS.tomatoSeller, label: 'Market traders' },
   { photo: PHOTOS.marketVendor, label: 'Food vendors' },
   { photo: PHOTOS.groceryShopper, label: 'Shoppers' },
+  { photo: PHOTOS.cassavaHarvest, label: 'Farmers' },
+  { photo: PHOTOS.tomatoSeller, label: 'Market traders' },
 ]
 
 export function PhotoStrip() {
