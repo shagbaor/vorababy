@@ -64,7 +64,8 @@ async function subaccountsFor(storeIds: string[]) {
 export async function checkoutSplit(drafts: OrderDraft[], reference: string, totalKobo: number) {
   const codes = await subaccountsFor([...new Set(drafts.map((d) => d.storeId))])
   const shares = new Map<string, number>()
-  for (const d of drafts) shares.set(codes.get(d.storeId)!, (shares.get(codes.get(d.storeId)!) ?? 0) + d.sellerPayoutKobo)
+  // With a reward, part of the seller's share is paid by Vorapicks after delivery.
+  for (const d of drafts) shares.set(codes.get(d.storeId)!, (shares.get(codes.get(d.storeId)!) ?? 0) + d.sellerPayoutKobo - (d.rewardTopUpKobo ?? 0))
   const sellerTotal = [...shares.values()].reduce((n, v) => n + v, 0)
   if (sellerTotal > totalKobo) throw new ApiError('validation_failed', 'This promo code cannot be used on this order', { promoCode: 'Not valid for this order' })
   const split = await paystack.createSplit({ name: `Vorapicks ${reference}`, shares: [...shares].map(([subaccount, shareKobo]) => ({ subaccount, shareKobo })) })
@@ -141,6 +142,78 @@ export async function retryRiderPayouts() {
     paid += 1
   }
   return paid
+}
+
+// ---- Reward top-ups --------------------------------------------------------
+// When a buyer uses a Vorapicks Rewards free item, they pay less than the
+// seller's share, so the Paystack split gives the seller what it can and
+// Vorapicks transfers the rest once the order is completed.
+// orders/{id}.rewardTopUpStatus: due | awaiting_account | processing | paid | failed
+
+export async function payRewardTopUp(orderId: string) {
+  const ref = db().collection('orders').doc(orderId)
+  const claim = await db().runTransaction(async (tx) => {
+    const o = (await tx.get(ref)).data()
+    if (!o || o.status !== 'completed' || !(o.rewardTopUpKobo > 0)) return null
+    if (['processing', 'paid'].includes(o.rewardTopUpStatus)) return null
+    const attempts = ((o.rewardTopUpAttempts as number | undefined) ?? 0) + 1
+    if (attempts > MAX_ATTEMPTS) return null
+    const seller = await tx.get(db().collection('users').doc(o.storeId))
+    const account = seller.get('payoutAccount') as PayoutAccount | undefined
+    if (!account?.recipientCode) {
+      tx.update(ref, { rewardTopUpStatus: 'awaiting_account' })
+      return null
+    }
+    const reference = `vp-reward-${orderId.toLowerCase()}-${attempts}`
+    tx.update(ref, { rewardTopUpStatus: 'processing', rewardTopUpAttempts: attempts, rewardTopUpRef: reference })
+    tx.set(db().collection('sellerTopUps').doc(reference), {
+      sellerId: o.storeId,
+      orderId,
+      amountKobo: o.rewardTopUpKobo,
+      account: { bankName: account.bankName, accountNumberLast4: account.accountNumber.slice(-4) },
+      status: 'processing',
+      createdAt: FieldValue.serverTimestamp(),
+    })
+    return { reference, amountKobo: o.rewardTopUpKobo as number, recipientCode: account.recipientCode }
+  })
+  if (!claim) return
+  try {
+    await paystack.transfer({ amountKobo: claim.amountKobo, recipientCode: claim.recipientCode, reference: claim.reference, reason: `Vorapicks reward ${orderId}` })
+  } catch (error) {
+    console.error('Reward top-up failed to start', orderId, error)
+    await settleRewardTopUp(claim.reference, 'failed')
+  }
+}
+
+export async function settleRewardTopUp(reference: string, outcome: 'success' | 'failed' | 'reversed') {
+  const topUpRef = db().collection('sellerTopUps').doc(reference)
+  const done = await db().runTransaction(async (tx) => {
+    const snapshot = await tx.get(topUpRef)
+    if (!snapshot.exists || snapshot.get('status') !== 'processing') return null
+    const t = snapshot.data()!
+    const paid = outcome === 'success'
+    tx.update(topUpRef, { status: paid ? 'paid' : 'failed', settledAt: FieldValue.serverTimestamp() })
+    tx.update(db().collection('orders').doc(t.orderId), {
+      rewardTopUpStatus: paid ? 'paid' : 'failed',
+      ...(paid ? { rewardTopUpPaidAt: FieldValue.serverTimestamp() } : { flagged: true, flagReason: 'Reward payment to the seller failed; it will be retried' }),
+    })
+    return { ...t, paid } as FirebaseFirestore.DocumentData & { paid: boolean }
+  })
+  if (done?.paid) {
+    await notify(done.sellerId, 'payout', 'Reward order paid', `₦${(done.amountKobo / 100).toLocaleString()} for ${done.orderId} (a customer's free item, paid by Vorapicks) was sent to ${done.account.bankName} ••${done.account.accountNumberLast4}.`, { orderId: done.orderId })
+  }
+}
+
+// Run by the cron: retries failed top-ups and pays sellers who have since added a bank account.
+export async function retryRewardTopUps() {
+  const due = await db().collection('orders').where('rewardTopUpStatus', 'in', ['due', 'failed', 'awaiting_account']).limit(50).get()
+  let n = 0
+  for (const d of due.docs) {
+    if (d.get('status') !== 'completed') continue
+    await payRewardTopUp(d.id).catch((error) => console.error('Reward top-up retry', d.id, error))
+    n += 1
+  }
+  return n
 }
 
 // ---- Refunds ---------------------------------------------------------------

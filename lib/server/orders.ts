@@ -6,7 +6,8 @@ import { db } from '@/lib/firebase/admin'
 import type { OrderDraft, DeliverySlot } from '@/lib/server/cart'
 import { HANDOFF_MAX_TRIES, handoffCode } from '@/lib/server/handoff'
 import { notify } from '@/lib/server/notify'
-import { payRider, refundToBuyer } from '@/lib/server/settlement'
+import { payRewardTopUp, payRider, refundToBuyer } from '@/lib/server/settlement'
+import { announceProgress } from '@/lib/server/rewards'
 
 // Orders (orders/{orderNumber}): one per store, created only once paid.
 //
@@ -96,6 +97,11 @@ export function writeOrders(tx: Transaction, prepared: Awaited<ReturnType<typeof
       riderBonusKobo: 0,
       platformFeeKobo: d.platformFeeKobo,
       distanceKm: d.distanceKm,
+      rewardId: d.rewardId ?? null,
+      rewardKobo: d.rewardKobo ?? 0,
+      rewardProductId: d.rewardProductId ?? null,
+      rewardTopUpKobo: d.rewardTopUpKobo ?? 0,
+      rewardTopUpStatus: d.rewardTopUpKobo ? 'due' : null,
       address: ctx.address,
       deliverySlot: ctx.deliverySlot,
       note: ctx.note,
@@ -197,6 +203,8 @@ export async function completeOrder(orderId: string, by: { uid: string; role: 'b
     return o
   })
   if (order.riderId) await payRider(orderId).catch((error) => console.error('Rider payout', orderId, error))
+  if (order.rewardTopUpKobo > 0) await payRewardTopUp(orderId).catch((error) => console.error('Reward top-up', orderId, error))
+  await announceProgress(order.buyerId, orderId)
 }
 
 // Cancels or refunds an order: the money goes back to the card or account the

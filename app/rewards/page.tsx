@@ -5,18 +5,18 @@ import { PageHero, Rewards } from '@/components/site/sections'
 import { Container, SectionHeading } from '@/components/site/ui'
 import { REWARDS, SITE, naira, PHOTOS } from '@/lib/site/content'
 
-const { qualifyingOrders: N, rewardOrder: R, windowDays: D, minSubtotal: MIN } = REWARDS
+const { qualifyingOrders: N, rewardOrder: R, windowDays: D, minSubtotal: MIN, maxReward: MAX, validDays: V } = REWARDS
 
 export const metadata: Metadata = {
   title: 'Rewards: we reward you with food, not points',
-  description: `Complete ${N} orders of ${naira(MIN)} or more within ${D} days and get a free meal on your ${R}th Vorapicks order. A recurring reward, not a one-off.`,
+  description: `Complete ${N} orders of ${naira(MIN)} or more within ${D} days and get one item worth up to ${naira(MAX)} free on your ${R}th Vorapicks order. A recurring reward, not a one-off.`,
   alternates: { canonical: '/rewards' },
 }
 
 const STEPS = [
   { title: 'Order as usual', text: `Every completed order with a subtotal of ${naira(MIN)} or more counts towards your reward.` },
   { title: `Complete ${N} orders`, text: `Reach ${N} qualifying orders within your ${D}-day reward campaign.` },
-  { title: 'Enjoy a free meal', text: `Your ${R}th order includes a free meal. You only pay the delivery and service fees for it.` },
+  { title: 'Get an item free', text: `Your ${R}th order, of ${naira(MIN)} or more, includes one item worth up to ${naira(MAX)} free. You pay for the rest of the order and the delivery and service fees.` },
 ]
 
 export default function RewardsPage() {
@@ -32,7 +32,7 @@ export default function RewardsPage() {
       <section className="bg-vp-cream py-20 sm:py-28">
         <Container>
           <div className="vp-reveal">
-            <SectionHeading eyebrow="How it works" title="Three steps to a free meal, again and again." />
+            <SectionHeading eyebrow="How it works" title="Three steps to a free item, again and again." />
           </div>
           <div className="mt-12">
             <StepsList steps={STEPS} />
@@ -55,10 +55,11 @@ export default function RewardsPage() {
             </li>
             <li>Only one qualifying order per customer per day counts towards a campaign.</li>
             <li>
-              When you complete {N} qualifying orders within one campaign, your {R}th order includes one free meal, up to the reward value shown in the app.
-              Delivery fees and service fees remain payable on the reward order.
+              When you complete {N} qualifying orders within one campaign, you earn a reward: one item free, worth up to {naira(MAX)}, on an order with a
+              subtotal of at least {naira(MIN)}. If the item costs more, you pay the difference. The rest of the order, delivery fees and service fees
+              remain payable on the reward order. The reward order does not count towards a new campaign.
             </li>
-            <li>The reward must be used within the period shown in the app. It cannot be exchanged for cash, transferred to another person, or combined with other offers unless the app says so.</li>
+            <li>The reward must be used within {V} days of earning it. It cannot be exchanged for cash, transferred to another person, or combined with other offers unless the app says so.</li>
             <li>
               The programme is recurring. After you receive a reward, or when a campaign ends without one, your progress resets and a new campaign starts with
               your next qualifying order.

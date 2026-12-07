@@ -35,6 +35,8 @@ type StartInput = {
   amountKobo: number
   method: PaymentMethod
   savedCardId?: string
+  // The Vorapicks Rewards free item this checkout uses; held while it is pending.
+  rewardId?: string | null
   // Saved with the payment so it can be completed later.
   checkout?: { drafts: OrderDraft[]; ctx: Omit<PlacementContext, 'paymentMethod' | 'paymentRef'> }
   splitId?: string
@@ -55,6 +57,7 @@ export async function startPayment(input: StartInput) {
     status: 'pending',
     checkout: input.checkout ?? null,
     splitId: input.splitId ?? null,
+    rewardId: input.rewardId ?? null,
     orderIds: [],
     createdAt: FieldValue.serverTimestamp(),
   })

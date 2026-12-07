@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { finalizePayment } from '@/lib/server/payments'
 import { validWebhookSignature, type Transaction } from '@/lib/server/paystack'
-import { settleRiderPayout } from '@/lib/server/settlement'
+import { settleRewardTopUp, settleRiderPayout } from '@/lib/server/settlement'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,8 +18,11 @@ export async function POST(request: Request) {
     if (event.event === 'charge.success') {
       await finalizePayment(String(event.data.reference), event.data as unknown as Transaction)
     } else if (['transfer.success', 'transfer.failed', 'transfer.reversed'].includes(event.event)) {
-      // Rider pay sent by Vorapicks after a completed delivery.
-      await settleRiderPayout(String(event.data.reference), event.event.split('.')[1] as 'success' | 'failed' | 'reversed')
+      // Rider pay, or a seller's reward top-up, sent by Vorapicks after a completed delivery.
+      const reference = String(event.data.reference)
+      const outcome = event.event.split('.')[1] as 'success' | 'failed' | 'reversed'
+      if (reference.startsWith('vp-reward-')) await settleRewardTopUp(reference, outcome)
+      else await settleRiderPayout(reference, outcome)
     }
   } catch (error) {
     // A non-2xx makes Paystack retry later.

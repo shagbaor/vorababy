@@ -20,6 +20,7 @@ export type NotificationType =
   | 'payment'
   | 'verification'
   | 'payout'
+  | 'reward'
 
 export async function notify(uid: string, type: NotificationType, title: string, body: string, data: Record<string, string> = {}) {
   try {

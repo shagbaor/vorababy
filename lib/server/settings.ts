@@ -21,6 +21,17 @@ export type Settings = {
   kycMaxAttempts: number
   kycFaceMatchThreshold: number
   supportEmail: string
+  // Vorapicks Rewards (website /rewards): each completed order of at least
+  // rewardMinOrderKobo earns a point (one a day, within a rewardWindowDays
+  // campaign). rewardPointsNeeded points earn one free item worth up to
+  // rewardMaxKobo, used on an order of at least rewardMinOrderKobo within
+  // rewardValidDays. Vorapicks pays for the item; the seller gets their full share.
+  rewardsEnabled: boolean
+  rewardPointsNeeded: number
+  rewardMinOrderKobo: number
+  rewardWindowDays: number
+  rewardMaxKobo: number
+  rewardValidDays: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,6 +54,12 @@ export const DEFAULT_SETTINGS: Settings = {
   kycMaxAttempts: 3,
   kycFaceMatchThreshold: 90,
   supportEmail: 'support@vorapicks.com',
+  rewardsEnabled: true,
+  rewardPointsNeeded: 8,
+  rewardMinOrderKobo: 700_000,
+  rewardWindowDays: 90,
+  rewardMaxKobo: 500_000,
+  rewardValidDays: 30,
 }
 
 export async function getSettings(): Promise<Settings> {

@@ -14,6 +14,7 @@ export const POST = handle(async (request) => {
     {
       ...quote.totals,
       promo: quote.promo.code ? { code: quote.promo.code, discountKobo: quote.promo.discountKobo } : null,
+      reward: quote.rewardId ? { id: quote.rewardId, discountKobo: quote.totals.rewardKobo } : null,
       address: quote.address,
       deliverySlot: body.deliverySlot,
       orders: quote.drafts.map((d) => ({
@@ -23,6 +24,7 @@ export const POST = handle(async (request) => {
         deliveryFeeKobo: d.deliveryFeeKobo,
         serviceFeeKobo: d.serviceFeeKobo,
         discountKobo: d.discountKobo,
+        rewardKobo: d.rewardKobo ?? 0,
         totalKobo: d.totalKobo,
         distanceKm: d.distanceKm,
       })),

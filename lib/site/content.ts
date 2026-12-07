@@ -169,6 +169,10 @@ export const REWARDS = {
   rewardOrder: 9,
   windowDays: 90,
   minSubtotal: 7000,
+  // The free item is worth up to this much and must be used within validDays.
+  // Keep in step with the server settings (lib/server/settings.ts).
+  maxReward: 5000,
+  validDays: 30,
 }
 
 export const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`

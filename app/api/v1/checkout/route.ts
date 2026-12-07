@@ -33,6 +33,7 @@ export const POST = handle(async (request) => {
     amountKobo: quote.totals.totalKobo,
     method: body.paymentMethod,
     savedCardId: body.savedCardId,
+    rewardId: quote.rewardId,
     checkout: { drafts: quote.drafts, ctx },
   })
   return ok({ ...payment, totalKobo: quote.totals.totalKobo }, payment.status === 'success' ? 'Order placed' : 'Complete the payment', payment.status === 'success' ? 201 : 200)

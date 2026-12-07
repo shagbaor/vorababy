@@ -287,7 +287,7 @@ All ✅ live. The cart is stored on the server so it survives reinstalling and i
 | `PUT /cart/items/{productId}` | Add to Cart, quantity −/+ | `{ "quantity": 2 }`; `0` removes |
 | `DELETE /cart` | Clear | |
 | `POST /cart/promo` | Promo code box + Apply | `{ "code": "FRESH10" }` → updated totals or `validation_failed` |
-| `POST /checkout/quote` | Delivery Details → Order Summary | `{ "addressId" or "address", "deliverySlot": "asap"\|"today_12_14"\|"today_16_18"\|"tomorrow_morning", "note"?: "≤200 chars" }` → `{ "subtotalKobo", "deliveryFeeKobo", "serviceFeeKobo", "discountKobo", "totalKobo", "deliverySlots": [ … available slots … ] }` |
+| `POST /checkout/quote` | Delivery Details → Order Summary | `{ "addressId" or "address", "deliverySlot": "asap"\|"today_12_14"\|"today_16_18"\|"tomorrow_morning", "note"?: "≤200 chars", "useReward"?: true }` → `{ "subtotalKobo", "deliveryFeeKobo", "serviceFeeKobo", "discountKobo", "totalKobo", "deliverySlots": [ … available slots … ] }` |
 | `POST /checkout` | Place order / Pay | `{ …quote fields…, "paymentMethod": "card"\|"bank_transfer"\|"wallet", "savedCardId"?, "splitId"? }` → see below |
 | `GET /payments/{reference}` | Processing Payment → Payment Successful / Unsuccessful | `{ "status": "pending"\|"success"\|"failed", "orderIds": [ … ] }` |
 
@@ -301,6 +301,17 @@ All ✅ live. The cart is stored on the server so it survives reinstalling and i
 **The app never decides a payment succeeded.** Paystack tells our server; the order only exists as *placed* after that. A Paystack screen saying "success" while the API still says `pending` means waiting a few seconds.
 
 **Escrow:** the money is held until the buyer confirms delivery (section 7), then released to the seller (minus commission) and the rider. This is what "Payment Protected", "Escrow Held" and "Escrow Released" show.
+
+### Vorapicks Rewards (buyer)
+
+The programme on the website's /rewards page. Each completed order with an item subtotal (after promo, before fees) of ₦7,000 or more earns one point; one point a day; points must be collected within a 90-day campaign. 8 points earn a reward: **one item free, worth up to ₦5,000**, on an order of ₦7,000 or more, within 30 days. The order that uses the reward earns no point. Cancelled or refunded orders stop counting, and a reward used on a cancelled order comes back. All numbers are in `meta/settings` (`rewardPointsNeeded`, `rewardMinOrderKobo`, `rewardWindowDays`, `rewardMaxKobo`, `rewardValidDays`, `rewardsEnabled`).
+
+| Endpoint | Screen | Notes |
+| --- | --- | --- |
+| `GET /me/rewards` | Rewards card / screen | `{ "enabled", "points": 3, "pointsNeeded": 8, "countedToday": false, "campaignStartedAt", "campaignEndsAt", "minOrderKobo", "maxRewardKobo", "windowDays", "validDays", "available": { "id", "earnedAt", "expiresAt", "maxKobo" } \| null, "held": false, "history": [ { "id", "status": "available"\|"used"\|"expired", "earnedAt", "expiresAt", "usedOnOrderId" } ] }`. `held` is true while a reward waits on an unpaid checkout. |
+| `POST /checkout/quote` and `POST /checkout` | Order Summary: "Use my free item" switch | Add `"useReward": true`. The quote then has `"rewardKobo"` and `"reward": { "id", "discountKobo" }` (also included in `discountKobo`), and each order has `rewardKobo`. The free item is the single unit closest to ₦5,000 without going over, or ₦5,000 off a dearer one. `validation_failed` with `errors.useReward` if the order is under ₦7,000 or there is no reward. |
+
+Notifications of type `reward` arrive when an order earns a point and when a reward is earned.
 
 ### Saved cards (Profile → Payment Methods)
 

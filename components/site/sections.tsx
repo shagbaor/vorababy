@@ -467,7 +467,7 @@ export function Rewards({ withLink = true }: { withLink?: boolean }) {
                 We Reward You With <span className="text-emerald-700">Food</span>, Not Points.
               </>
             }
-            text={`Complete ${REWARDS.qualifyingOrders} qualifying orders within a ${REWARDS.windowDays}-day reward campaign, each with a subtotal of at least ${naira(REWARDS.minSubtotal)}, and your meal on order ${REWARDS.rewardOrder} is on us.`}
+            text={`Complete ${REWARDS.qualifyingOrders} qualifying orders within a ${REWARDS.windowDays}-day reward campaign, each with a subtotal of at least ${naira(REWARDS.minSubtotal)}, and one item on order ${REWARDS.rewardOrder}, worth up to ${naira(REWARDS.maxReward)}, is on us.`}
           />
         </div>
         <div className="mt-8 grid items-center gap-8 sm:mt-12 lg:grid-cols-2 lg:gap-12">
@@ -477,7 +477,7 @@ export function Rewards({ withLink = true }: { withLink?: boolean }) {
               {[
                 `A qualifying order has a subtotal (items only) of ${naira(REWARDS.minSubtotal)} or more.`,
                 `Complete ${REWARDS.qualifyingOrders} qualifying orders within ${REWARDS.windowDays} days.`,
-                `Your ${REWARDS.rewardOrder}th order includes a free meal. Delivery fees still apply.`,
+                `Your ${REWARDS.rewardOrder}th order (${naira(REWARDS.minSubtotal)} or more) includes one item free, worth up to ${naira(REWARDS.maxReward)}. Delivery fees still apply.`,
                 'It is recurring, not a one-time reward: when a campaign ends, the next one begins.',
               ].map((t) => (
                 <li key={t} className="flex items-start gap-2 text-sm text-gray-700 sm:text-base">
@@ -513,7 +513,7 @@ export function Rewards({ withLink = true }: { withLink?: boolean }) {
                     {free ? (
                       <>
                         <Gift className="size-7 text-amber-400 sm:size-8" aria-hidden />
-                        <span className="mt-1.5 text-xs font-semibold sm:text-sm">Free meal</span>
+                        <span className="mt-1.5 text-xs font-semibold sm:text-sm">Free item</span>
                       </>
                     ) : (
                       <>

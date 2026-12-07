@@ -132,11 +132,20 @@ export type OrderDraft = {
   riderPayKobo: number
   platformFeeKobo: number
   distanceKm: number
+  // Vorapicks Rewards: the free item on this order (part of discountKobo),
+  // and how much of the seller's share Vorapicks pays them after delivery
+  // because the buyer paid less than it (see settlement.ts).
+  rewardId?: string | null
+  rewardKobo?: number
+  rewardProductId?: string | null
+  rewardTopUpKobo?: number
 }
+
+export type RewardInput = { id: string; maxKobo: number; minOrderKobo: number } | null
 
 // Prices every store group for delivery to `to`. With `strict`, anything that
 // would stop checkout throws (used by quote and checkout).
-export async function priceGroups(groups: CartGroup[], to: LatLng | null, promoCode: string | null | undefined, options: { strict: boolean; slot?: DeliverySlot }, settings?: Settings) {
+export async function priceGroups(groups: CartGroup[], to: LatLng | null, promoCode: string | null | undefined, options: { strict: boolean; slot?: DeliverySlot; reward?: RewardInput }, settings?: Settings) {
   const s = settings ?? (await getSettings())
   if (options.strict) {
     if (!groups.length) throw new ApiError('validation_failed', 'Your cart is empty', { cart: 'Your cart is empty' })
@@ -159,17 +168,45 @@ export async function priceGroups(groups: CartGroup[], to: LatLng | null, promoC
   })
 
   let discountLeft = promo.discountKobo
+
+  // The reward makes one item free: the single unit closest to (but not over)
+  // the reward's value, or the most expensive one capped at that value.
+  let reward: { id: string; storeId: string; productId: string; kobo: number } | null = null
+  if (options.reward) {
+    const r = options.reward
+    if (subtotal - promo.discountKobo < r.minOrderKobo) {
+      if (options.strict) {
+        const message = `Your free item can be used on orders of ₦${(r.minOrderKobo / 100).toLocaleString('en-NG')} or more`
+        throw new ApiError('validation_failed', message, { useReward: message })
+      }
+    } else {
+      for (const g of groups) {
+        for (const l of g.lines.filter((x) => x.available && x.quantity > 0)) {
+          const kobo = Math.min(l.priceKobo, r.maxKobo)
+          if (!reward || kobo > reward.kobo) reward = { id: r.id, storeId: g.store.id, productId: l.productId, kobo }
+        }
+      }
+    }
+  }
   const drafts: OrderDraft[] = groups.map((g, index) => {
     const km = to ? distanceKm(g.store.location, to) : 0
     if (options.strict && km > s.maxDeliveryKm) {
       throw new ApiError('validation_failed', `${g.store.name} does not deliver this far (${km} km)`, { address: `Outside ${g.store.name}'s delivery area` })
     }
     const deliveryFee = deliveryFeeKobo(s, km)
-    const discount = index === groups.length - 1 ? discountLeft : Math.round((promo.discountKobo * g.subtotalKobo) / Math.max(1, subtotal))
-    discountLeft -= discount
+    const promoPart = index === groups.length - 1 ? discountLeft : Math.round((promo.discountKobo * g.subtotalKobo) / Math.max(1, subtotal))
+    discountLeft -= promoPart
+    const rewardHere = reward && reward.storeId === g.store.id ? reward : null
+    const rewardKobo = Math.min(rewardHere?.kobo ?? 0, g.subtotalKobo - promoPart)
+    const discount = promoPart + rewardKobo
     const commission = Math.round(g.subtotalKobo * s.commissionRate)
     const riderPay = riderPayKobo(s, deliveryFee)
     const lines = g.lines.filter((l) => l.available)
+    const totalKobo = g.subtotalKobo + deliveryFee + s.serviceFeeKobo - discount
+    const sellerPayout = g.subtotalKobo - commission
+    // Delivery and service fees stay with Vorapicks; the seller's split can be
+    // at most what is left of the payment. Vorapicks pays the rest later.
+    const rewardTopUp = rewardKobo ? Math.max(0, sellerPayout - (totalKobo - deliveryFee - s.serviceFeeKobo)) : 0
     return {
       storeId: g.store.id,
       storeName: g.store.name,
@@ -182,12 +219,16 @@ export async function priceGroups(groups: CartGroup[], to: LatLng | null, promoC
       deliveryFeeKobo: deliveryFee,
       serviceFeeKobo: s.serviceFeeKobo,
       discountKobo: discount,
-      totalKobo: g.subtotalKobo + deliveryFee + s.serviceFeeKobo - discount,
+      totalKobo,
       commissionKobo: commission,
-      sellerPayoutKobo: g.subtotalKobo - commission,
+      sellerPayoutKobo: sellerPayout,
       riderPayKobo: riderPay,
       platformFeeKobo: commission + s.serviceFeeKobo + (deliveryFee - riderPay) - discount,
       distanceKm: km,
+      rewardId: rewardKobo ? rewardHere!.id : null,
+      rewardKobo,
+      rewardProductId: rewardKobo ? rewardHere!.productId : null,
+      rewardTopUpKobo: rewardTopUp,
     }
   })
 
@@ -195,7 +236,8 @@ export async function priceGroups(groups: CartGroup[], to: LatLng | null, promoC
     subtotalKobo: subtotal,
     deliveryFeeKobo: drafts.reduce((n, d) => n + d.deliveryFeeKobo, 0),
     serviceFeeKobo: drafts.reduce((n, d) => n + d.serviceFeeKobo, 0),
-    discountKobo: promo.discountKobo,
+    discountKobo: drafts.reduce((n, d) => n + d.discountKobo, 0),
+    rewardKobo: drafts.reduce((n, d) => n + (d.rewardKobo ?? 0), 0),
     totalKobo: drafts.reduce((n, d) => n + d.totalKobo, 0),
     itemCount: drafts.reduce((n, d) => n + d.itemCount, 0),
   }
