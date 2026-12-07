@@ -81,7 +81,8 @@ export function computeRewards(orders: OrderRow[], s: Settings, now = Date.now()
 
   const earned: { id: string; earnedAt: number }[] = []
   const counted = new Set<string>()
-  let campaign: { start: number; days: Set<string>; orderIds: string[] } | null = null
+  type Campaign = { start: number; days: Set<string>; orderIds: string[] }
+  let campaign = null as Campaign | null
   for (const o of qualifying) {
     const at = o.completedAt!
     if (campaign && at > campaign.start + window) campaign = null
@@ -110,7 +111,7 @@ export function computeRewards(orders: OrderRow[], s: Settings, now = Date.now()
   })
 
   return {
-    points: campaign?.orderIds.length ?? 0,
+    points: (campaign as Campaign | null)?.orderIds.length ?? 0,
     campaignStartedAt: campaign?.start ?? null,
     campaignEndsAt: campaign ? campaign.start + window : null,
     countedToday: campaign ? campaign.days.has(lagosDay(now)) : false,

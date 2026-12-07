@@ -65,7 +65,7 @@ Failure:
 | `method_not_allowed` | 405 | Bug |
 | `conflict` | 409 | Already done (e.g. profile exists, order already accepted) |
 | `validation_failed` | 422 | Show `details` under the fields |
-| `payment_required` | 402 | Not enough wallet balance / payment not completed |
+| `payment_required` | 402 | Payment not completed |
 | `rate_limited` | 429 | Too many attempts; try later |
 | `internal_error` | 500 | Retry later |
 
@@ -90,7 +90,7 @@ Limits: images JPG/PNG/WebP up to 5 MB; documents JPG/PNG/PDF up to 10 MB (as in
 
 ### Live data (Firestore, read only)
 
-Some screens must update by themselves: order tracking, the rider's position, chat, new-order alerts, wallet balance. For these, listen to the Firestore document named in the screen's section with `snapshots()`. The app **never writes** to Firestore; security rules refuse it. All changes go through the API.
+Some screens must update by themselves: order tracking, the rider's position, chat, new-order alerts. For these, listen to the Firestore document named in the screen's section with `snapshots()`. The app **never writes** to Firestore; security rules refuse it. All changes go through the API.
 
 ---
 
@@ -123,7 +123,7 @@ All sign-in happens in the app with Firebase Authentication; the API never sees 
 | `POST /me` | ✅ (shape below from Stage 1) | Register: `{ "role": "buyer"\|"seller"\|"rider", "name", "email"?, "phone"? }` → `201`. `409 conflict` if already registered. The role cannot be changed later. |
 | `PATCH /me` | ✅ | `{ "name"?, "phone"?, "email"?, "avatarFileId"? }` (Edit Profile) |
 | `PATCH /me/preferences` | ✅ | `{ "shoppingMode": "restaurants"\|"farm"\|"all" }` (What are you shopping for today? / Skip) and notification settings: `{ "notifications": { "orderUpdates": true, "promotions": false, "news": false, "sms": true } }` |
-| `DELETE /me` | ✅ | Delete account (Apple and Google require it). Refused with `409` and a message to show while there is money in the wallet, an order in progress (bought, sold or being delivered), a withdrawal on its way, or an open split. Then the login, profile, saved cards, addresses and store or rider record are removed; past orders and wallet history are kept as financial records. Sign the user out afterwards. |
+| `DELETE /me` | ✅ | Delete account (Apple and Google require it). Refused with `409` and a message to show while there is an order in progress (bought, sold or being delivered) or an open split. Then the login, profile, saved cards, addresses and store or rider record are removed; past orders and payment records are kept as financial records. Sign the user out afterwards. |
 
 `GET /me` response (from Stage 1):
 
@@ -135,7 +135,6 @@ All sign-in happens in the app with Firebase Authentication; the API never sees 
     "status": "active",
     "verificationStatus": "pending",
     "shoppingMode": "all",
-    "walletBalanceKobo": 245000,
     "createdAt": "2026-01-15T09:00:00.000Z"
   },
   "store": { "id": "s9F…", "name": "Green Valley Farm", "verificationStatus": "pending" },
@@ -288,19 +287,18 @@ All ✅ live. The cart is stored on the server so it survives reinstalling and i
 | `DELETE /cart` | Clear | |
 | `POST /cart/promo` | Promo code box + Apply | `{ "code": "FRESH10" }` → updated totals or `validation_failed` |
 | `POST /checkout/quote` | Delivery Details → Order Summary | `{ "addressId" or "address", "deliverySlot": "asap"\|"today_12_14"\|"today_16_18"\|"tomorrow_morning", "note"?: "≤200 chars", "useReward"?: true }` → `{ "subtotalKobo", "deliveryFeeKobo", "serviceFeeKobo", "discountKobo", "totalKobo", "deliverySlots": [ … available slots … ] }` |
-| `POST /checkout` | Place order / Pay | `{ …quote fields…, "paymentMethod": "card"\|"bank_transfer"\|"wallet", "savedCardId"?, "splitId"? }` → see below |
+| `POST /checkout` | Place order / Pay | `{ …quote fields…, "paymentMethod": "card"\|"bank_transfer", "savedCardId"?, "splitId"? }` → see below |
 | `GET /payments/{reference}` | Processing Payment → Payment Successful / Unsuccessful | `{ "status": "pending"\|"success"\|"failed", "orderIds": [ … ] }` |
 
 **What `POST /checkout` returns:**
 
-- `wallet`: paid at once from the wallet balance → `{ "status": "success", "orderIds": […] }` → **Order Placed** screen. `402 payment_required` if the balance is too low.
 - `card` (new card): `{ "status": "pending", "reference", "authorizationUrl", "accessCode" }`. Open Paystack checkout with `accessCode` (or the URL in a web view). When it closes, poll `GET /payments/{reference}` every 2 s for up to 60 s.
 - `card` with `savedCardId`: charged directly → `success`, or `pending` if the bank asks for OTP (then open `authorizationUrl`).
 - `bank_transfer`: `{ "status": "pending", "reference", "bankName", "accountNumber", "accountName", "amountKobo", "expiresAt" }`. Show it on the **Bank Transfer** screen ("Transfer exactly …", Copy). The account is a one-time Paystack account for this payment; poll `GET /payments/{reference}`.
 
 **The app never decides a payment succeeded.** Paystack tells our server; the order only exists as *placed* after that. A Paystack screen saying "success" while the API still says `pending` means waiting a few seconds.
 
-**Escrow:** the money is held until the buyer confirms delivery (section 7), then released to the seller (minus commission) and the rider. This is what "Payment Protected", "Escrow Held" and "Escrow Released" show.
+**Settlement:** nothing is held. Paystack's split pays each seller their share (after commission) the moment the buyer pays; Vorapicks pays the rider from its own funds after the delivery is completed (section 7). Do not show "Escrow" or "Payment Protected" wording.
 
 ### Vorapicks Rewards (buyer)
 
@@ -346,16 +344,16 @@ The six steps on the tracking screen are the order's `status`:
 | `out_for_delivery` | Out for Delivery | Rider ("Items Picked Up") |
 | `delivered` | Delivered | Rider marks delivered → buyer confirms |
 
-Other states: `cancelled` (by buyer before `confirmed`, or seller Reject → full refund to the buyer's wallet or card), `disputed` (buyer reported a problem; admin decides).
+Other states: `cancelled` (by buyer before `confirmed`, or seller Reject → full refund to the card or bank account the buyer paid with), `disputed` (buyer reported a problem; admin decides).
 
-Payment state (`escrowStatus`): `held` → `released` (seller and rider paid) or `refunded`.
+Payment state (`paymentStatus`): `paid` or `refunded` (sent back to the card or account the buyer paid with).
 
 | Endpoint | Screen | Notes |
 | --- | --- | --- |
-| `GET /orders?status=active\|completed\|all&cursor=` | My Orders | Card: `orderNumber`, `createdAt`, `itemCount`, `status`, `step: { "index": 5, "of": 6, "label": "Out for Delivery" }`, `totalKobo`, `escrowStatus` |
+| `GET /orders?status=active\|completed\|all&cursor=` | My Orders | Card: `orderNumber`, `createdAt`, `itemCount`, `status`, `step: { "index": 5, "of": 6, "label": "Out for Delivery" }`, `totalKobo`, `paymentStatus` |
 | `GET /orders/{id}` | Order detail | Items, address, fees, `timeline: [{ "status", "at" }]` (the times on the tracking screen), `store`, `rider` (name, photo, phone, vehicle, rating) once assigned, `canCancel`, `canConfirm` |
 | `POST /orders/{id}/cancel` | | Only while `placed` |
-| `POST /orders/{id}/confirm-delivery` | Delivery Confirmed! | Releases escrow. If the buyer does nothing, it releases automatically 48 hours after the rider marks it delivered. |
+| `POST /orders/{id}/confirm-delivery` | Delivery Confirmed! | Completes the order and the rider is paid. If the buyer does nothing, it completes automatically 48 hours after the rider marks it delivered. |
 | `POST /orders/{id}/review` | Rate your experience | `{ "storeRating": 5, "riderRating": 5, "comment"?, "productRatings"?: [{ "productId", "rating" }] }` |
 | `POST /orders/{id}/report` | Report a problem | `{ "reason": "wrong_items"\|"missing_items"\|"quality"\|"late"\|"other", "description", "photoFileIds"? }` → opens a dispute for the admin team |
 
@@ -381,7 +379,7 @@ All ✅ live.
 | Endpoint | Screen | Notes |
 | --- | --- | --- |
 | `GET /seller/orders?status=new\|in_progress\|ready\|completed&cursor=` | All Orders tabs | `data.counts` for the tab badges |
-| `GET /seller/orders/{id}` | Order card / detail | Buyer name and area, items, note ("Please make sure the tomatoes are firm"), `totalKobo`, `escrowStatus` |
+| `GET /seller/orders/{id}` | Order card / detail | Buyer name and area, items, note ("Please make sure the tomatoes are firm"), `totalKobo`, `paymentStatus` |
 | `POST /seller/orders/{id}/accept` | Accept Order | `placed` → `confirmed` |
 | `POST /seller/orders/{id}/reject` | Reject → Are you sure? | `{ "reason" }` → buyer refunded |
 | `POST /seller/orders/{id}/preparing` | | `confirmed` → `preparing` |
@@ -411,7 +409,7 @@ All ✅ live. Only approved riders.
 | `POST /rider/deliveries/{orderId}/delivered` | Delivered | `{ "proofPhotoFileId"?, "dropOffCode"? }`. Order → `delivered`; the buyer is asked to confirm. |
 | `GET /rider/earnings?range=week\|month\|all` | My Earnings | `totalCareerKobo`, `weekTotalKobo`, `byDay[]`, `transactions[]` (order, buyer, pay, bonus, status `paid`/`pending`) |
 
-The rider's pay for a delivery (delivery pay + bonus) is credited to their wallet when the buyer confirms, as on "Delivery Complete". If the buyer never confirms, the order is released automatically 48 hours after delivery (checked once a day).
+The rider's pay for a delivery (delivery pay + bonus) is sent to their bank by Vorapicks when the buyer confirms, as on "Delivery Complete". If the buyer never confirms, the order is completed automatically 48 hours after delivery (checked once a day). Riders have no wallet or balance; the full statement is `GET /me/earnings` (section 11).
 
 Job offers arrive as push notifications (`type: "job_offer"`, with `orderId`). While Available Jobs is open, refresh `GET /rider/jobs` when that push arrives (or every 15 s).
 
@@ -443,23 +441,31 @@ The other side gets a push `type: "message"` with `conversationId` and `orderId`
 
 ---
 
-## 11. Wallet, top-up and withdrawals
+## 11. Earnings (sellers and riders)
 
-Figma: *VORAPICKS WALLET, ADD MONEY TO VORAPICK WALLET, CREDIT/DEBIT HISTORY, Withdraw Earnings, Withdrawal Initiated!*
-
-All ✅ live.
+There is **no wallet and no balance** on Vorapicks, for anyone. Sellers are paid by Paystack's split the moment the buyer pays; riders are paid by Vorapicks by bank transfer after each completed delivery. The Earnings page (same design as the old wallet screen) is a statement of money already sent to their bank. There is no withdraw button and no "Add money".
 
 | Endpoint | Screen | Notes |
 | --- | --- | --- |
-| `GET /wallet` | Wallet header | `balanceKobo`, `totalAddedKobo`, `topUpCount`, `totalSpentKobo`, `orderCount`, `pendingKobo` (sellers/riders: money waiting for buyer confirmation) |
-| `GET /wallet/transactions?type=all\|credit\|debit&cursor=` | Wallet History, credit/debit tabs | `[{ "id", "type": "credit"\|"debit", "kind": "top_up"\|"order_payment"\|"refund"\|"sale"\|"delivery_pay"\|"bonus"\|"withdrawal"\|"split_share", "amountKobo", "description": "Order #ORD-2026-0388 Payment", "createdAt" }]` |
-| `POST /wallet/top-up` | Add Money → Continue | `{ "amountKobo": 500000, "method": "card"\|"bank_transfer", "savedCardId"? }`. Same flow as checkout; minimum ₦100. |
-| `POST /wallet/withdraw` | Withdraw Earnings | Sellers and riders: `{ "amountKobo" }` to the verified payout account. Fee shown first via `GET /wallet/withdraw/quote?amountKobo=`. |
-| `GET /wallet/withdrawals` | | `status`: `processing` → `paid` or `failed` (money returned to the wallet) |
+| `GET /me/earnings?status=all\|paid\|processing\|failed&cursor=` | Earnings | See below. `processing` also includes `pending` lines. |
+| `GET /me/payout-account` · `PUT /me/payout-account` | Payout account | See "Payouts" in section 3. Changing the bank needs the payout PIN. |
+| `GET` · `PUT` · `DELETE /me/withdrawal-pin` | Payout PIN | The 6-digit payout PIN (the path keeps its old name). |
 
-**Live balance:** `users/{uid}` has `walletBalanceKobo`.
+```json
+{ "role": "seller", "payoutAccount": { "bankName": "GTBank", "accountNumberLast4": "6789", "accountName": "…" },
+  "todayKobo": 450000, "weekKobo": 1200000, "monthKobo": 3800000, "allTimeKobo": 9100000,
+  "processingKobo": 0, "pendingKobo": 50000, "failedKobo": 0,
+  "counts": { "all": 41, "paid": 39, "processing": 2, "failed": 0 },
+  "howPaid": "Paid straight to your bank by Paystack each time a customer pays.",
+  "items": [ { "id": "sale-VP-1234", "kind": "sale"|"reward"|"delivery", "orderId": "VP-1234",
+      "title": "Order VP-1234", "subtitle": "3 items · Ada", "amountKobo": 450000,
+      "status": "paid"|"processing"|"pending"|"failed"|"refunded", "note": "…shown on the detail sheet…",
+      "grossKobo": 500000, "commissionKobo": 50000, "bonusKobo": null,
+      "bankName": "GTBank", "accountNumberLast4": "6789", "reference": "…", "at": "…" } ],
+  "nextCursor": null }
+```
 
----
+Totals count only `paid` lines. `reward` lines are Vorapicks paying the seller the value of a free item a customer redeemed.
 
 ## 12. Notifications
 
@@ -482,9 +488,9 @@ Every push carries `data.type` and IDs so a tap opens the right screen:
 | `message` | Anyone | Conversation (`conversationId`) |
 | `split_invite`, `split_update` | Split participants | Split the bill (`splitId`) |
 | `shopping_request`, `shopping_suggestions` | Sellers / buyer | Personal shopping (`requestId`) |
-| `payment` | Anyone | Wallet / order |
+| `payment` | Anyone | Order |
 | `verification` | Sellers, riders | Account status |
-| `payout` | Sellers, riders | Wallet |
+| `payout` | Sellers, riders | Earnings |
 
 ---
 
@@ -498,7 +504,7 @@ All ✅ live.
 2. `POST /splits` `{ "method": "equal"\|"custom"\|"percent", "participants": [{ "email"\|"phone", "amountKobo"\|"percent" }], "addressId", "deliverySlot"?, "note"? }` (the delivery fields are the same as `POST /checkout`, without `paymentMethod`) → split with each person's share; invitations go out (push `split_invite`).
 3. Each person (organiser included) pays their own share: `POST /splits/{id}/pay` `{ "paymentMethod", "savedCardId"? }` (same payment flow as checkout).
 4. Invitees can `POST /splits/{id}/accept` or `/decline`. A declined share moves to the organiser.
-5. When every share is paid the order is placed automatically and the items leave the organiser's cart. If it isn't fully paid in **24 hours** (or the organiser taps **Cancel Split**: `POST /splits/{id}/cancel`), everyone who paid is refunded to their wallet.
+5. When every share is paid the order is placed automatically and the items leave the organiser's cart. If it isn't fully paid in **24 hours** (or the organiser taps **Cancel Split**: `POST /splits/{id}/cancel`), everyone who paid is refunded to the card or account they paid with.
 
 | Endpoint | Screen |
 | --- | --- |
@@ -537,9 +543,9 @@ The resulting order then follows the normal seller order flow (New → Accept �
 | 1 | Accounts: unified profile and roles, seller store details, rider personal and vehicle details, payout bank accounts, addresses, preferences, devices, config | ✅ |
 | 2 | File uploads; seller and rider documents; submit for verification; admin review screens | ✅ (needs Firebase Storage, below) |
 | 3 | Catalog: categories, stores, products, menus, search and filters, wishlist, reviews; seller product management | ✅ |
-| 4 | Cart, checkout, Paystack payments (card, bank transfer, wallet), escrow, saved cards, wallet and top-up | ✅ |
+| 4 | Cart, checkout, Paystack payments (card, bank transfer) with split settlement, saved cards | ✅ |
 | 5 | Orders: buyer, seller and admin order flow, timeline, confirm delivery, cancel, refunds, reviews, disputes, notifications | ✅ |
-| 6 | Riders: online status, location, job offers, delivery steps, live tracking, earnings, withdrawals | ✅ |
+| 6 | Riders: online status, location, job offers, delivery steps, live tracking, earnings statement (no withdrawals: paid to the bank after each delivery) | ✅ |
 | 7 | Chat: order conversations and support | ✅ |
 | 8 | Split the bill; personal shopping | ✅ |
 | 9 | Voice/video calls; Vora AI assistant | Not planned for now |
@@ -547,7 +553,7 @@ The resulting order then follows the normal seller order flow (New → Accept �
 Before launch (Vorapicks team):
 - **Firebase Storage** must be switched on in the Firebase console; until then `POST /uploads` fails.
 - **Firestore rules** for the live feeds above are published with `pnpm db:rules`.
-- **Paystack:** the webhook URL `https://vorapicks.com/api/v1/paystack/webhook` is set in the Paystack dashboard (test and live). Test with Paystack's test cards first. Card checks charge ₦50, which goes to the buyer's wallet.
+- **Paystack:** the webhook URL `https://vorapicks.com/api/v1/paystack/webhook` is set in the Paystack dashboard (test and live). Test with Paystack's test cards first. Card checks charge ₦50, which is refunded straight away.
 - **Dojah** (identity checks): `DOJAH_APP_ID` and `DOJAH_SECRET_KEY` in Vercel (and `DOJAH_BASE_URL=https://sandbox.dojah.io` while testing with sandbox keys). Until then the checks answer `409` and the app should fall back to document upload.
 - **Housekeeping** (auto-approval backstop, auto-release after 48 h, expiring splits, closing old shopping requests) runs once a day via Vercel Cron and needs the `CRON_SECRET` environment variable in Vercel.
 
