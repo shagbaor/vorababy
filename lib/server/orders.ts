@@ -8,12 +8,14 @@ import { HANDOFF_MAX_TRIES, handoffCode } from '@/lib/server/handoff'
 import { notify } from '@/lib/server/notify'
 import { payRewardTopUp, payRider, refundToBuyer } from '@/lib/server/settlement'
 import { announceProgress } from '@/lib/server/rewards'
+import { loadWallets } from '@/lib/server/wallet'
 
 // Orders (orders/{orderNumber}): one per store, created only once paid.
 //
 // status:       placed → confirmed → preparing → ready_for_pickup → out_for_delivery → delivered → completed
 //               (cancelled, disputed on the side)
-// paymentStatus: paid → refunded (money sent back to the buyer's card or account)
+// paymentStatus: paid → refunded (money sent back to the buyer's card or account,
+//               or to their wallet if they paid from it)
 // Sellers are paid by Paystack's split at the moment of payment, and riders by
 // Vorapicks once the delivery is completed (see settlement.ts). Older orders
 // may still carry an `escrowStatus` from before.
@@ -42,12 +44,14 @@ export type PlacementContext = {
   address: Record<string, unknown> & { location: { lat: number; lng: number } }
   deliverySlot: DeliverySlot
   note: string | null
-  paymentMethod: 'card' | 'bank_transfer' | 'split'
+  paymentMethod: 'card' | 'bank_transfer' | 'split' | 'wallet'
   paymentRef: string | null
   promoCode: string | null
   splitId?: string
-  // 'split' when Paystack split the payment to the sellers' subaccounts.
-  settlement?: 'split' | 'none'
+  // 'split' when Paystack split the payment to the sellers' subaccounts;
+  // 'transfer' when it was paid from the buyer's wallet and Vorapicks sends
+  // each seller's share by transfer (settlement.ts, paySellerShare).
+  settlement?: 'split' | 'transfer' | 'none'
 }
 
 // Reads needed before placing (Firestore wants all reads first).
@@ -112,6 +116,7 @@ export function writeOrders(tx: Transaction, prepared: Awaited<ReturnType<typeof
       status: 'placed',
       paymentStatus: 'paid',
       settlement: ctx.settlement ?? 'none',
+      sellerShareStatus: ctx.settlement === 'transfer' ? 'due' : null,
       timeline: [{ status: 'placed', at: now }],
       // Fields the admin app reads.
       amount: d.totalKobo / 100,
@@ -217,6 +222,9 @@ export async function refundOrder(orderId: string, by: { uid: string; role: 'buy
     if (!snapshot.exists) throw new ApiError('not_found', 'Order not found')
     const o = snapshot.data()!
     if (!isPaid(o)) throw new ApiError('conflict', 'This order has already been refunded')
+    // Wallet orders are refunded to the wallet (read before any write).
+    const viaWallet = o.paymentMethod === 'wallet'
+    const wallets = viaWallet ? await loadWallets(tx, [o.buyerId]) : null
     const shipped = ['out_for_delivery', 'delivered', 'completed', 'disputed'].includes(o.status)
     if (!shipped) {
       for (const item of o.items as { productId: string; quantity: number }[]) {
@@ -225,11 +233,17 @@ export async function refundOrder(orderId: string, by: { uid: string; role: 'buy
     }
     const viaPaystack = Boolean(o.paymentRef) && ['card', 'bank_transfer'].includes(o.paymentMethod)
     const now = Timestamp.now()
+    // A wallet order's seller share not yet sent is not sent; one already sent
+    // is flagged so the team can settle it with the seller.
+    const shareUnsent = ['due', 'failed', 'awaiting_account'].includes(o.sellerShareStatus)
+    const shareSent = viaWallet && ['processing', 'paid'].includes(o.sellerShareStatus)
     tx.update(ref, {
       paymentStatus: 'refunded',
       ...(o.escrowStatus ? { escrowStatus: 'refunded' } : {}),
-      refundStatus: viaPaystack ? 'processing' : 'manual',
-      ...(viaPaystack ? {} : { flagged: true, flagReason: 'Refund the buyer manually (older order)' }),
+      refundStatus: viaWallet ? 'refunded' : viaPaystack ? 'processing' : 'manual',
+      ...(viaWallet || viaPaystack ? {} : { flagged: true, flagReason: 'Refund the buyer manually (older order)' }),
+      ...(shareUnsent ? { sellerShareStatus: 'cancelled' } : {}),
+      ...(shareSent ? { flagged: true, flagReason: 'Refunded to the buyer\'s wallet after the seller was paid: recover it from the seller' } : {}),
       status: 'cancelled',
       cancelReason: reason,
       cancelledBy: by.role,
@@ -240,7 +254,8 @@ export async function refundOrder(orderId: string, by: { uid: string; role: 'buy
     })
     if (o.status !== 'completed') tx.update(db().collection('users').doc(o.buyerId), { activeOrders: FieldValue.increment(-1) })
     if (o.riderId && o.status !== 'completed') tx.update(db().collection('riders').doc(o.riderId), { activeOrderId: null })
-    return { ...o, viaPaystack } as FirebaseFirestore.DocumentData & { viaPaystack: boolean }
+    wallets?.apply([{ uid: o.buyerId, amountKobo: o.totalKobo, kind: 'refund', description: `Refund for ${orderId}`, orderId }])
+    return { ...o, viaPaystack, viaWallet } as FirebaseFirestore.DocumentData & { viaPaystack: boolean; viaWallet: boolean }
   })
   if (order.viaPaystack) {
     try {
@@ -255,7 +270,7 @@ export async function refundOrder(orderId: string, by: { uid: string; role: 'buy
     order.buyerId,
     'order_status',
     'Order cancelled',
-    `${orderId}: ${order.viaPaystack ? `${amount} is being refunded to the card or account you paid with.` : `our team will refund ${amount} to you.`} ${reason}`,
+    `${orderId}: ${order.viaWallet ? `${amount} is back in your Vorapicks wallet.` : order.viaPaystack ? `${amount} is being refunded to the card or account you paid with.` : `our team will refund ${amount} to you.`} ${reason}`,
     { orderId },
   )
   if (by.role !== 'seller') await notify(order.storeId, 'order_status', 'Order cancelled', `${orderId} was cancelled and refunded. ${reason}`, { orderId })

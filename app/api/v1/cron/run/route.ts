@@ -3,7 +3,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { ApiError, handle, methodNotAllowed, ok } from '@/lib/api/response'
 import { db } from '@/lib/firebase/admin'
 import { completeOrder } from '@/lib/server/orders'
-import { retryRewardTopUps, retryRiderPayouts } from '@/lib/server/settlement'
+import { retryRewardTopUps, retrySellerShares, retryRiderPayouts } from '@/lib/server/settlement'
 import { getSettings } from '@/lib/server/settings'
 import { closeSplit } from '@/lib/server/splits'
 import { approveAllDue } from '@/lib/server/kyc'
@@ -28,7 +28,7 @@ export const GET = handle(async (request) => {
   if (!authorised(request)) throw new ApiError('unauthenticated', 'Not allowed')
   const { autoReleaseHours } = await getSettings()
   const now = Date.now()
-  const result = { approved: await approveAllDue(), completed: 0, riderPayouts: 0, rewardTopUps: 0, splitsExpired: 0, requestsClosed: 0, errors: 0 }
+  const result = { approved: await approveAllDue(), completed: 0, riderPayouts: 0, rewardTopUps: 0, sellerShares: 0, splitsExpired: 0, requestsClosed: 0, errors: 0 }
 
   const delivered = await db().collection('orders').where('status', '==', 'delivered').get()
   for (const d of delivered.docs) {
@@ -45,6 +45,7 @@ export const GET = handle(async (request) => {
 
   result.riderPayouts = await retryRiderPayouts()
   result.rewardTopUps = await retryRewardTopUps()
+  result.sellerShares = await retrySellerShares()
 
   const splits = await db().collection('splits').where('status', '==', 'collecting').get()
   for (const s of splits.docs) {

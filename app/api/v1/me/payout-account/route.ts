@@ -2,7 +2,10 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { parseBody, requireProfile } from '@/lib/api/guard'
 import { ApiError, handle, methodNotAllowed, ok } from '@/lib/api/response'
 import { presentPayout } from '@/lib/server/accounts'
+import { z } from 'zod'
 import { accountSchema, resolveAccount } from '@/lib/server/banks'
+import { checkPin, isPin } from '@/lib/server/withdrawal-pin'
+import { notify } from '@/lib/server/notify'
 import { paystack } from '@/lib/server/paystack'
 import { syncSellerSubaccount } from '@/lib/server/settlement'
 import { allowAttempt } from '@/lib/admin/rate-limit'
@@ -19,9 +22,19 @@ export const GET = handle(async (request) => {
   return ok(presentPayout(profile), profile.payoutAccount ? 'Payout account loaded' : 'No payout account yet')
 })
 
+// Changing an existing account needs the withdrawal PIN, so someone who gets
+// into the app cannot redirect the earnings to their own bank. The first
+// account can be added without one.
+const schema = accountSchema.extend({ pin: z.string().refine(isPin, 'Use 6 digits').optional() })
+
 export const PUT = handle(async (request) => {
-  const { user, ref, profile } = await requireProfile(request, { roles: ['seller', 'rider'] })
-  const body = await parseBody(request, accountSchema)
+  const caller = await requireProfile(request, { roles: ['seller', 'rider'] })
+  const { user, ref, profile } = caller
+  const body = await parseBody(request, schema)
+  if (profile.payoutAccount) {
+    if (!profile.withdrawalPin) throw new ApiError('conflict', 'Create a withdrawal PIN first, then change your bank account', { pin: 'Create a withdrawal PIN first' })
+    await checkPin(caller, body.pin)
+  }
   if (!(await allowAttempt(`bank-resolve:${user.uid}`, 20, 60))) throw new ApiError('rate_limited', 'Too many lookups. Try again in an hour.')
   const account = await resolveAccount(body.bankCode, body.accountNumber)
   const recipient = await paystack.createRecipient({ name: account.accountName, accountNumber: account.accountNumber, bankCode: account.bankCode })
@@ -35,6 +48,9 @@ export const PUT = handle(async (request) => {
     updatedAt: FieldValue.serverTimestamp(),
   })
   const updated = (await ref.get()).data()!
+  if (profile.payoutAccount) {
+    await notify(user.uid, 'payout', 'Bank account changed', `Your earnings will now be paid to ${account.bankName} ••${account.accountNumber.slice(-4)}. If this wasn't you, contact Vorapicks support now.`)
+  }
   return ok(presentPayout(updated as never), 'Payout account saved')
 })
 

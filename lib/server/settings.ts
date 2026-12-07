@@ -14,6 +14,10 @@ export type Settings = {
   riderJobRadiusKm: number
   withdrawalFeeKobo: number
   minTopUpKobo: number
+  // Buyer wallets (spend-only): top up by transfer to a Paystack account number or by card.
+  walletEnabled: boolean
+  // Paystack's partner bank for wallet account numbers on live keys ('wema-bank' or 'titan-paystack').
+  walletBank: string
   minWithdrawalKobo: number
   autoReleaseHours: number
   splitExpiryHours: number
@@ -45,6 +49,8 @@ export const DEFAULT_SETTINGS: Settings = {
   riderJobRadiusKm: 15,
   withdrawalFeeKobo: 5_000,
   minTopUpKobo: 10_000,
+  walletEnabled: true,
+  walletBank: 'wema-bank',
   minWithdrawalKobo: 50_000,
   autoReleaseHours: 48,
   splitExpiryHours: 24,

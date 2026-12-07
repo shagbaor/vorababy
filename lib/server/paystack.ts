@@ -13,6 +13,9 @@ function secret() {
   return key
 }
 
+// Test keys (sk_test_...) talk to Paystack's test mode: no real money moves.
+export const paystackTestMode = () => (process.env.PAYSTACK_SECRET_KEY ?? '').startsWith('sk_test_')
+
 type PaystackResponse<T> = { status: boolean; message: string; data: T }
 
 // Local testing only: PAYSTACK_FAKE=1 answers without contacting Paystack.
@@ -29,6 +32,8 @@ function fakeCall(method: string, path: string, body: Record<string, unknown> = 
   if (path === '/transferrecipient') return { recipient_code: 'RCP_fake' }
   if (path.startsWith('/subaccount')) return { subaccount_code: 'ACCT_fake' }
   if (path === '/split') return { split_code: `SPL_fake_${Date.now()}` }
+  if (path === '/customer') return { customer_code: `CUS_fake_${(body.email as string).split('@')[0]}`, id: 1 }
+  if (path === '/dedicated_account') return { account_name: 'VORAPICKS/TEST ACCOUNT HOLDER', account_number: '9930000001', bank: { name: 'Test Bank', slug: 'test-bank' }, assigned: true, active: true }
   if (path === '/transfer') return { transfer_code: 'TRF_fake', status: 'pending' }
   if (path === '/refund') return { status: 'pending' }
   if (path === '/transaction/initialize') return { authorization_url: `https://checkout.paystack.com/fake/${ref}`, access_code: `fake_${ref}`, reference: ref }
@@ -187,6 +192,24 @@ export const paystack = {
       recipient: input.recipientCode,
       reference: input.reference,
       reason: input.reason,
+    }),
+
+  // Buyer wallets: a Paystack customer with a dedicated virtual account (an
+  // account number of their own). Transfers to it arrive as charge.success
+  // webhooks with channel 'dedicated_nuban' and top up their wallet.
+  createCustomer: (input: { email: string; firstName: string; lastName: string; phone: string; uid: string }) =>
+    call<{ customer_code: string; id: number }>('POST', '/customer', {
+      email: input.email,
+      first_name: input.firstName,
+      last_name: input.lastName,
+      phone: input.phone,
+      metadata: { uid: input.uid },
+    }),
+
+  createDedicatedAccount: (customerCode: string, preferredBank: string) =>
+    call<{ account_name: string; account_number: string; bank: { name: string; slug: string }; assigned: boolean; active: boolean }>('POST', '/dedicated_account', {
+      customer: customerCode,
+      preferred_bank: preferredBank,
     }),
 
   refund: (transactionReference: string, amountKobo?: number) =>

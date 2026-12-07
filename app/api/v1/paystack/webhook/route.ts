@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { finalizePayment } from '@/lib/server/payments'
 import { validWebhookSignature, type Transaction } from '@/lib/server/paystack'
-import { settleRewardTopUp, settleRiderPayout } from '@/lib/server/settlement'
+import { settleRewardTopUp, settleRiderPayout, settleSellerShare } from '@/lib/server/settlement'
+import { creditTransferTopUp } from '@/lib/server/wallet'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,13 +16,18 @@ export async function POST(request: Request) {
   }
   const event = JSON.parse(raw) as { event: string; data: Record<string, unknown> }
   try {
-    if (event.event === 'charge.success') {
+    if (event.event === 'charge.success' && event.data.channel === 'dedicated_nuban') {
+      // A transfer into a buyer's wallet account number.
+      await creditTransferTopUp(event.data as unknown as Parameters<typeof creditTransferTopUp>[0])
+    } else if (event.event === 'charge.success') {
       await finalizePayment(String(event.data.reference), event.data as unknown as Transaction)
     } else if (['transfer.success', 'transfer.failed', 'transfer.reversed'].includes(event.event)) {
-      // Rider pay, or a seller's reward top-up, sent by Vorapicks after a completed delivery.
+      // Rider pay or a seller's reward top-up (after a completed delivery), or a
+      // seller's share of an order paid from a buyer's wallet.
       const reference = String(event.data.reference)
       const outcome = event.event.split('.')[1] as 'success' | 'failed' | 'reversed'
       if (reference.startsWith('vp-reward-')) await settleRewardTopUp(reference, outcome)
+      else if (reference.startsWith('vp-sale-')) await settleSellerShare(reference, outcome)
       else await settleRiderPayout(reference, outcome)
     }
   } catch (error) {

@@ -12,7 +12,9 @@ import { getSettings } from '@/lib/server/settings'
 //   splits the payment: each seller's share (items minus commission) goes to
 //   that seller's subaccount and is settled to their bank by Paystack. The
 //   rest (commission, delivery and service fees) is Vorapicks' revenue.
-// - Nothing is held pending delivery, and nobody has a wallet or balance.
+// - Nothing is held pending delivery. Buyers may keep a spend-only wallet
+//   (wallet.ts); when they pay from it there is no Paystack charge to split,
+//   so Vorapicks transfers each seller's share to their bank straight away.
 // - Riders are independent contractors paid by Vorapicks from its own funds,
 //   by bank transfer, once a delivery is completed.
 // - Refunds go back to the buyer's card or account through Paystack Refunds.
@@ -211,6 +213,82 @@ export async function retryRewardTopUps() {
   for (const d of due.docs) {
     if (d.get('status') !== 'completed') continue
     await payRewardTopUp(d.id).catch((error) => console.error('Reward top-up retry', d.id, error))
+    n += 1
+  }
+  return n
+}
+
+// ---- Seller share of wallet orders -----------------------------------------
+// An order paid from a buyer's wallet: the seller's share (minus any reward
+// part, paid after delivery as above) is sent by transfer as soon as the order
+// is placed, the same moment a card or transfer payment would be split.
+// orders/{id}.sellerShareStatus: due | awaiting_account | processing | paid | failed | cancelled
+
+export async function paySellerShare(orderId: string) {
+  const ref = db().collection('orders').doc(orderId)
+  const claim = await db().runTransaction(async (tx) => {
+    const o = (await tx.get(ref)).data()
+    if (!o || o.settlement !== 'transfer' || o.status === 'cancelled') return null
+    if (!['due', 'failed', 'awaiting_account'].includes(o.sellerShareStatus)) return null
+    const attempts = ((o.sellerShareAttempts as number | undefined) ?? 0) + 1
+    if (attempts > MAX_ATTEMPTS) return null
+    const amountKobo = (o.sellerPayoutKobo as number) - ((o.rewardTopUpKobo as number | undefined) ?? 0)
+    if (amountKobo <= 0) {
+      tx.update(ref, { sellerShareStatus: 'paid', sellerShareKobo: 0 })
+      return null
+    }
+    const seller = await tx.get(db().collection('users').doc(o.storeId))
+    const account = seller.get('payoutAccount') as PayoutAccount | undefined
+    if (!account?.recipientCode) {
+      tx.update(ref, { sellerShareStatus: 'awaiting_account', sellerShareKobo: amountKobo })
+      return null
+    }
+    const reference = `vp-sale-${orderId.toLowerCase()}-${attempts}`
+    tx.update(ref, { sellerShareStatus: 'processing', sellerShareAttempts: attempts, sellerShareRef: reference, sellerShareKobo: amountKobo })
+    tx.set(db().collection('sellerTransfers').doc(reference), {
+      sellerId: o.storeId,
+      orderId,
+      amountKobo,
+      account: { bankName: account.bankName, accountNumberLast4: account.accountNumber.slice(-4) },
+      status: 'processing',
+      createdAt: FieldValue.serverTimestamp(),
+    })
+    return { reference, amountKobo, recipientCode: account.recipientCode }
+  })
+  if (!claim) return
+  try {
+    await paystack.transfer({ amountKobo: claim.amountKobo, recipientCode: claim.recipientCode, reference: claim.reference, reason: `Vorapicks order ${orderId}` })
+  } catch (error) {
+    console.error('Seller share transfer failed to start', orderId, error)
+    await settleSellerShare(claim.reference, 'failed')
+  }
+}
+
+export async function settleSellerShare(reference: string, outcome: 'success' | 'failed' | 'reversed') {
+  const transferRef = db().collection('sellerTransfers').doc(reference)
+  const done = await db().runTransaction(async (tx) => {
+    const snapshot = await tx.get(transferRef)
+    if (!snapshot.exists || snapshot.get('status') !== 'processing') return null
+    const t = snapshot.data()!
+    const paid = outcome === 'success'
+    tx.update(transferRef, { status: paid ? 'paid' : 'failed', settledAt: FieldValue.serverTimestamp() })
+    tx.update(db().collection('orders').doc(t.orderId), {
+      sellerShareStatus: paid ? 'paid' : 'failed',
+      ...(paid ? { sellerSharePaidAt: FieldValue.serverTimestamp() } : { flagged: true, flagReason: 'Payment to the seller failed; it will be retried' }),
+    })
+    return { ...t, paid } as FirebaseFirestore.DocumentData & { paid: boolean }
+  })
+  if (done?.paid) {
+    await notify(done.sellerId, 'payout', 'Order paid', `₦${(done.amountKobo / 100).toLocaleString()} for ${done.orderId} was sent to ${done.account.bankName} ••${done.account.accountNumberLast4}.`, { orderId: done.orderId })
+  }
+}
+
+// Run by the cron: retries failed transfers and pays sellers who have since added a bank account.
+export async function retrySellerShares() {
+  const due = await db().collection('orders').where('sellerShareStatus', 'in', ['due', 'failed', 'awaiting_account']).limit(50).get()
+  let n = 0
+  for (const d of due.docs) {
+    await paySellerShare(d.id).catch((error) => console.error('Seller share retry', d.id, error))
     n += 1
   }
   return n

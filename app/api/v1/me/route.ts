@@ -100,6 +100,9 @@ export const PATCH = handle(async (request) => {
 // kept (anonymised by the missing profile) for the other parties' records.
 export const DELETE = handle(async (request) => {
   const { user, ref, profile } = await requireProfile(request)
+  if ((profile.walletBalanceKobo ?? 0) > 0) {
+    throw new ApiError('conflict', 'Spend your wallet balance first, or contact Vorapicks support to have it refunded, before deleting your account')
+  }
   // Nothing may be left half-done: orders they buy, sell or deliver, or a
   // split they organise.
   const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready_for_pickup', 'out_for_delivery', 'delivered', 'disputed']
