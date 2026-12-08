@@ -20,7 +20,8 @@ const RULES: Record<UploadPurpose, { types: string[]; maxBytes: number; public: 
   avatar: { types: IMAGE_TYPES, maxBytes: 5_000_000, public: true },
   chat_attachment: { types: [...IMAGE_TYPES, 'application/pdf'], maxBytes: 10_000_000, public: false },
   delivery_proof: { types: IMAGE_TYPES, maxBytes: 5_000_000, public: false },
-  kyc_document: { types: [...IMAGE_TYPES, 'application/pdf'], maxBytes: 10_000_000, public: false },
+  // HEIC/HEIF: photos from many phones' galleries.
+  kyc_document: { types: [...IMAGE_TYPES, 'image/heic', 'image/heif', 'application/pdf'], maxBytes: 15_000_000, public: false },
 }
 
 export const UPLOAD_PURPOSES = Object.keys(RULES) as UploadPurpose[]

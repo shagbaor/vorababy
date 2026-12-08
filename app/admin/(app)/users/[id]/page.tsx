@@ -1,7 +1,7 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Calendar02Icon, Call02Icon, Invoice01Icon, Location06Icon, Mail02Icon, PencilEdit02Icon } from '@hugeicons/core-free-icons'
 import { cn } from '@/lib/utils'
@@ -9,6 +9,7 @@ import { useAdminStore, useUser } from '@/components/admin/admin-store'
 import { Avatar, BottomSheet, EmptyState, Pill, ScreenHeader, SheetButton, useToast } from '@/components/admin/ui'
 import { roleLabel, type AdminUser } from '@/lib/admin/mock-data'
 import { validateProfile, type ProfileErrors } from '@/lib/users'
+import { loadUserDocuments, type UserDocument } from '../document-actions'
 
 export default function UserProfilePage() {
   const { id } = useParams<{ id: string }>()
@@ -124,6 +125,7 @@ export default function UserProfilePage() {
         </dl>
 
         {user.role !== 'buyer' && <IdentityChecks user={user} />}
+        {user.role !== 'buyer' && <Documents userId={user.id} />}
 
         <section className="flex flex-col gap-3">
           <h2 className="text-base font-semibold leading-6 tracking-[-0.24px] text-[#202020]">Admin Actions</h2>
@@ -306,6 +308,60 @@ function IdentityChecks({ user }: { user: AdminUser }) {
           )
         })}
       </div>
+    </section>
+  )
+}
+
+// The ID documents uploaded at sign-up, for checking before approving.
+function Documents({ userId }: { userId: string }) {
+  const [state, setState] = useState<{ loading: boolean; documents: UserDocument[]; error?: string }>({ loading: true, documents: [] })
+  useEffect(() => {
+    let live = true
+    loadUserDocuments(userId)
+      .then((r) => live && setState(r.ok ? { loading: false, documents: r.documents } : { loading: false, documents: [], error: r.error }))
+      .catch(() => live && setState({ loading: false, documents: [], error: 'Could not load the documents.' }))
+    return () => {
+      live = false
+    }
+  }, [userId])
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-base font-semibold leading-6 tracking-[-0.24px] text-[#202020]">Uploaded Documents</h2>
+      {state.loading ? (
+        <p className="text-xs text-[#9ca3af]">Loading documents…</p>
+      ) : state.error ? (
+        <p className="text-xs text-[#dc2626]">{state.error}</p>
+      ) : state.documents.length === 0 ? (
+        <p className="rounded-2xl border border-[#f0f0f0]/60 bg-white px-[15px] py-3 text-xs text-[#6b7280]">No documents uploaded.</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {state.documents.map((d) => {
+            const viewable = ['image/jpeg', 'image/png', 'image/webp'].includes(d.contentType)
+            const kind = d.contentType === 'application/pdf' ? 'PDF' : d.contentType.includes('hei') ? 'HEIC photo (opens in Safari or Photos)' : 'File'
+            return (
+              <a
+                key={d.label}
+                href={d.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex flex-col gap-2 rounded-2xl border border-[#f0f0f0]/60 bg-white p-3 hover:border-[#16a34a]"
+              >
+                <span className="text-sm font-medium text-[#202020]">{d.label}</span>
+                {viewable ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={d.url} alt={d.label} className="max-h-64 w-full rounded-xl bg-[#f9fafb] object-contain" />
+                ) : (
+                  <span className="rounded-xl bg-[#f9fafb] px-3 py-6 text-center text-xs text-[#6b7280]">{kind}: tap to open</span>
+                )}
+                <span className="text-[11px] text-[#9ca3af]">
+                  Open full size{d.uploadedAt ? ` · uploaded ${new Date(d.uploadedAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                </span>
+              </a>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

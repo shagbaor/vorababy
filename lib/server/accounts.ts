@@ -100,8 +100,10 @@ export async function presentMe(user: ApiUser) {
 
 // What a seller or rider still has to do before "Submit for review".
 export async function missingForReview(uid: string, p: ProfileDoc) {
+  // The payout bank account can be added after approval: riders' pay waits
+  // for it and goes out once it is added, and a shop can't take payments
+  // until it has one.
   const missing: Record<string, string> = {}
-  if (!p.payoutAccount) missing.payoutAccount = 'Add your payout bank account'
   if (p.role === 'seller') {
     const store = await db().collection('stores').doc(uid).get()
     if (!store.exists) missing.store = 'Add your business details'
@@ -110,7 +112,6 @@ export async function missingForReview(uid: string, p: ProfileDoc) {
   } else if (p.role === 'rider') {
     const rider = await db().collection('riders').doc(uid).get()
     if (!rider.get('legalName')) missing.profile = 'Add your personal details'
-    if (!rider.get('vehicle')) missing.vehicle = 'Add your vehicle details'
     if (!kycSatisfied(p, 'licence', Boolean(rider.get('documents.driversLicenceFileId')))) missing.driversLicence = "Verify your driver's licence or upload it"
     if (!kycSatisfied(p, 'identity', Boolean(rider.get('documents.ninFileId')))) missing.nin = 'Verify your NIN and selfie or upload your NIN document'
   }
