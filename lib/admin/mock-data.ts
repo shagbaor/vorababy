@@ -173,7 +173,7 @@ export const seedDisputes: Dispute[] = [
     amount: 12_000,
     status: 'resolved',
     resolution: 'released',
-    summary: 'Buyer believed the seller cancelled, but the order was delivered and confirmed by the rider.',
+    summary: 'Buyer believed the seller cancelled, but the order was delivered and confirmed by the driver.',
     buyerName: 'Amaka Osei',
     buyerClaim: 'I got a cancellation message but was still charged.',
     sellerName: 'Green Valley Farm',

@@ -393,7 +393,7 @@ async function syncAuth(action: AdminAction, item: Record<string, unknown>) {
           status === 'approved'
             ? user.role === 'seller'
               ? 'Your store is approved. You can publish products now.'
-              : 'Your rider account is approved. Go online to receive jobs.'
+              : 'Your driver account is approved. Go online to receive jobs.'
             : 'We could not approve your account yet. Check your details in the app and submit again.',
         )
       }
