@@ -20,7 +20,7 @@ export default function UsersPage() {
     { value: 'all' as const, label: 'All', count: users.length },
     { value: 'buyer' as const, label: 'Buyers', count: count('buyer') },
     { value: 'seller' as const, label: 'Sellers', count: count('seller') },
-    { value: 'rider' as const, label: 'Riders', count: count('rider') },
+    { value: 'rider' as const, label: 'Drivers', count: count('rider') },
   ]
 
   const q = query.trim().toLowerCase()

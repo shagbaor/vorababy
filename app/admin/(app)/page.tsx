@@ -37,7 +37,7 @@ export default function AdminDashboardPage() {
 
   const stats = [
     { label: 'Active Sellers', value: dashboard.activeSellers, icon: Store01Icon },
-    { label: 'Active Riders', value: dashboard.activeRiders, icon: Motorbike02Icon },
+    { label: 'Active Drivers', value: dashboard.activeRiders, icon: Motorbike02Icon },
     { label: 'Resolved Disputes', value: resolvedDisputes, icon: Briefcase03Icon },
   ]
 

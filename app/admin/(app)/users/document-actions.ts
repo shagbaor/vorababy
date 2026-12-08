@@ -12,7 +12,7 @@ const LABELS: Record<string, string> = {
   cacFileId: 'CAC certificate',
 }
 
-// The ID documents a seller or rider uploaded, as links that work for 30
+// The ID documents a seller or driver uploaded, as links that work for 30
 // minutes. Admins only: the files themselves are private.
 export async function loadUserDocuments(userId: string): Promise<{ ok: true; documents: UserDocument[] } | { ok: false; error: string }> {
   const session = await getAdminSession()
