@@ -4,7 +4,7 @@ import { ApiError } from '@/lib/api/response'
 import { db } from '@/lib/firebase/admin'
 import type { OrderDraft } from '@/lib/server/cart'
 import { notify } from '@/lib/server/notify'
-import { paystack } from '@/lib/server/paystack'
+import { paystack, paystackMode } from '@/lib/server/paystack'
 import { getSettings } from '@/lib/server/settings'
 
 // How money moves (agreed with Paystack):
@@ -17,7 +17,43 @@ import { getSettings } from '@/lib/server/settings'
 //   by bank transfer, once a delivery is completed.
 // - Refunds go back to the buyer's card or account through Paystack Refunds.
 
-type PayoutAccount = { bankCode: string; bankName: string; accountNumber: string; accountName: string; recipientCode?: string; subaccountCode?: string }
+type PayoutAccount = {
+  bankCode: string
+  bankName: string
+  accountNumber: string
+  accountName: string
+  recipientCode?: string
+  subaccountCode?: string
+  // The Paystack mode the codes were made in; accounts saved before this was
+  // recorded were all made with the test key.
+  paystackMode?: 'live' | 'test'
+}
+
+// Paystack codes made with the test key do not exist on the live account (and
+// the other way round). When the key's mode changes, make them again from the
+// saved bank details, so checkout and payouts keep working after going live.
+export async function currentPayoutAccount(uid: string, role: string, account: PayoutAccount, email?: string | null): Promise<PayoutAccount> {
+  const mode = paystackMode()
+  if ((account.paystackMode ?? 'test') === mode && account.recipientCode && (role !== 'seller' || account.subaccountCode)) return account
+  const recipient = await paystack.createRecipient({ name: account.accountName, accountNumber: account.accountNumber, bankCode: account.bankCode })
+  const fresh: PayoutAccount = { ...account, recipientCode: recipient.recipient_code, paystackMode: mode }
+  delete fresh.subaccountCode
+  if (role === 'seller') fresh.subaccountCode = await syncSellerSubaccount(uid, fresh, email)
+  await db().collection('users').doc(uid).update({ payoutAccount: fresh })
+  return fresh
+}
+
+// Brings a seller's or rider's saved codes up to the current Paystack mode
+// before a payout (outside the payout's transaction).
+async function refreshPayoutAccount(uid: string) {
+  const user = await db().collection('users').doc(uid).get()
+  const account = user.get('payoutAccount') as PayoutAccount | undefined
+  if (!account) return
+  // A failure here must not stop the order: the payout below then fails and is retried.
+  await currentPayoutAccount(uid, user.get('role') as string, account, user.get('email') as string | undefined).catch((error) =>
+    console.error('Could not refresh payout account', uid, error),
+  )
+}
 
 async function commissionPercent() {
   return Math.round((await getSettings()).commissionRate * 10_000) / 100
@@ -49,12 +85,8 @@ async function subaccountsFor(storeIds: string[]) {
     const store = await db().collection('stores').doc(user.id).get()
     const name = (store.get('name') as string | undefined) ?? 'This shop'
     if (!account) throw new ApiError('conflict', `${name} cannot take payments yet. Remove it from your cart or try later.`)
-    let code = account.subaccountCode
-    if (!code) {
-      code = await syncSellerSubaccount(user.id, account, user.get('email') as string | undefined)
-      await user.ref.update({ 'payoutAccount.subaccountCode': code })
-    }
-    codes.set(user.id, code)
+    const current = await currentPayoutAccount(user.id, 'seller', account, user.get('email') as string | undefined)
+    codes.set(user.id, current.subaccountCode!)
   }
   return codes
 }
@@ -79,6 +111,8 @@ export async function checkoutSplit(drafts: OrderDraft[], reference: string, tot
 const MAX_ATTEMPTS = 5
 
 export async function payRider(orderId: string) {
+  const riderId = (await db().collection('orders').doc(orderId).get()).get('riderId') as string | undefined
+  if (riderId) await refreshPayoutAccount(riderId)
   const ref = db().collection('orders').doc(orderId)
   const claim = await db().runTransaction(async (tx) => {
     const order = await tx.get(ref)
@@ -153,6 +187,8 @@ export async function retryRiderPayouts() {
 // orders/{id}.rewardTopUpStatus: due | awaiting_account | processing | paid | failed | cancelled
 
 export async function payRewardTopUp(orderId: string) {
+  const storeId = (await db().collection('orders').doc(orderId).get()).get('storeId') as string | undefined
+  if (storeId) await refreshPayoutAccount(storeId)
   const ref = db().collection('orders').doc(orderId)
   const claim = await db().runTransaction(async (tx) => {
     const o = (await tx.get(ref)).data()

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { accountSchema, resolveAccount } from '@/lib/server/banks'
 import { checkPin, isPin } from '@/lib/server/withdrawal-pin'
 import { notify } from '@/lib/server/notify'
-import { paystack } from '@/lib/server/paystack'
+import { paystack, paystackMode } from '@/lib/server/paystack'
 import { syncSellerSubaccount } from '@/lib/server/settlement'
 import { allowAttempt } from '@/lib/admin/rate-limit'
 
@@ -38,13 +38,15 @@ export const PUT = handle(async (request) => {
   if (!(await allowAttempt(`bank-resolve:${user.uid}`, 20, 60))) throw new ApiError('rate_limited', 'Too many lookups. Try again in an hour.')
   const account = await resolveAccount(body.bankCode, body.accountNumber)
   const recipient = await paystack.createRecipient({ name: account.accountName, accountNumber: account.accountNumber, bankCode: account.bankCode })
-  const previous = profile.payoutAccount as { subaccountCode?: string } | undefined
+  // A subaccount made in the other Paystack mode (test vs live) can't be updated.
+  const previous = profile.payoutAccount as { subaccountCode?: string; paystackMode?: string } | undefined
+  const sameMode = (previous?.paystackMode ?? 'test') === paystackMode()
   const subaccountCode =
     profile.role === 'seller'
-      ? await syncSellerSubaccount(user.uid, { ...account, subaccountCode: previous?.subaccountCode }, profile.email || user.email)
+      ? await syncSellerSubaccount(user.uid, { ...account, subaccountCode: sameMode ? previous?.subaccountCode : undefined }, profile.email || user.email)
       : null
   await ref.update({
-    payoutAccount: { ...account, recipientCode: recipient.recipient_code, ...(subaccountCode ? { subaccountCode } : {}) },
+    payoutAccount: { ...account, recipientCode: recipient.recipient_code, paystackMode: paystackMode(), ...(subaccountCode ? { subaccountCode } : {}) },
     updatedAt: FieldValue.serverTimestamp(),
   })
   const updated = (await ref.get()).data()!

@@ -13,6 +13,12 @@ function secret() {
   return key
 }
 
+// Whether the secret key is a live or a test key. Codes Paystack hands out
+// (subaccounts, transfer recipients) exist only in the mode that made them.
+export function paystackMode(): 'live' | 'test' {
+  return process.env.PAYSTACK_SECRET_KEY?.startsWith('sk_live_') ? 'live' : 'test'
+}
+
 type PaystackResponse<T> = { status: boolean; message: string; data: T }
 
 // Local testing only: PAYSTACK_FAKE=1 answers without contacting Paystack.
