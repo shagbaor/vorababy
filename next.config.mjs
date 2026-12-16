@@ -24,7 +24,9 @@ const nextConfig = {
         { source: '/__/auth/:path*', destination: 'https://vorapicks-dev.firebaseapp.com/__/auth/:path*' },
         { source: '/__/firebase/:path*', destination: 'https://vorapicks-dev.firebaseapp.com/__/firebase/:path*' },
         { source: '/', has: app, destination: '/webapp/index.html' },
-        { source: '/:path((?!api/|webapp/|_next/).*)', has: app, destination: '/webapp/:path' },
+        // /app-auth/: the Android app's SMS sign-up fallback page (a site page,
+        // served here because app.vorapicks.com is a Firebase-approved domain).
+        { source: '/:path((?!api/|webapp/|_next/|app-auth/).*)', has: app, destination: '/webapp/:path' },
       ],
     }
   },
