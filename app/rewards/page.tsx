@@ -9,14 +9,14 @@ const { qualifyingOrders: N, rewardOrder: R, windowDays: D, minSubtotal: MIN, ma
 
 export const metadata: Metadata = {
   title: 'Rewards: we reward you with food, not points',
-  description: `Complete ${N} orders of ${naira(MIN)} or more within ${D} days and get one item worth up to ${naira(MAX)} free on your ${R}th Vorapicks order. A recurring reward, not a one-off.`,
+  description: `Complete ${N} orders of ${naira(MIN)} or more within ${D} days and get one item free on your ${R}th Vorapicks order. A recurring reward, not a one-off.`,
   alternates: { canonical: '/rewards' },
 }
 
 const STEPS = [
   { title: 'Order as usual', text: `Every completed order with a subtotal of ${naira(MIN)} or more counts towards your reward.` },
   { title: `Complete ${N} orders`, text: `Reach ${N} qualifying orders within your ${D}-day reward campaign.` },
-  { title: 'Get an item free', text: `Your ${R}th order, of ${naira(MIN)} or more, includes one item worth up to ${naira(MAX)} free. You pay for the rest of the order and the delivery and service fees.` },
+  { title: 'Get an item free', text: `Your ${R}th order, of ${naira(MIN)} or more, includes one item free. You pay for the rest of the order and the delivery and service fees.` },
 ]
 
 export default function RewardsPage() {

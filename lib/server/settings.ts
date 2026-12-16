@@ -58,7 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rewardPointsNeeded: 8,
   rewardMinOrderKobo: 700_000,
   rewardWindowDays: 90,
-  rewardMaxKobo: 500_000,
+  rewardMaxKobo: 300_000,
   rewardValidDays: 30,
 }
 

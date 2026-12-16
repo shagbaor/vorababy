@@ -162,7 +162,7 @@ export async function announceProgress(uid: string, orderId: string) {
     const newReward = r.rewards.find((x) => x.id === `RWD-${orderId}`)
     const naira = (k: number) => `₦${(k / 100).toLocaleString('en-NG')}`
     if (newReward) {
-      await notify(uid, 'reward', 'You earned a free item!', `Your next order of ${naira(r.settings.rewardMinOrderKobo)} or more can include one item worth up to ${naira(r.settings.rewardMaxKobo)}, on us.`, { rewardId: newReward.id })
+      await notify(uid, 'reward', 'You earned a free item!', `Your next order of ${naira(r.settings.rewardMinOrderKobo)} or more can include one item free, on us.`, { rewardId: newReward.id })
     } else if (r.counted.has(orderId) && r.points > 0) {
       await notify(uid, 'reward', `${r.points} of ${r.settings.rewardPointsNeeded} reward points`, `${r.settings.rewardPointsNeeded - r.points} more orders of ${naira(r.settings.rewardMinOrderKobo)} or more to earn a free item.`, { orderId })
     }
