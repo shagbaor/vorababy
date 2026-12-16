@@ -76,12 +76,12 @@ function sellerLines(orders: Doc[], topUps: Map<string, FirebaseFirestore.Docume
         kind: 'reward',
         orderId,
         title: `Order ${orderId} · reward`,
-        subtitle: "Customer's free item, paid by Vorapicks",
+        subtitle: "Customer's reward discount, paid by Vorapicks",
         amountKobo: topUpKobo,
         status: rStatus,
         note:
           rStatus === 'paid'
-            ? 'Vorapicks paid you the value of the free item the customer redeemed.'
+            ? 'Vorapicks paid you the reward discount the customer used, so you get your full share.'
             : rStatus === 'pending'
               ? 'Vorapicks sends this as soon as the customer has paid.'
               : s === 'awaiting_account'

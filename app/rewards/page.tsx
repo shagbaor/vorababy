@@ -9,14 +9,14 @@ const { qualifyingOrders: N, rewardOrder: R, windowDays: D, minSubtotal: MIN, ma
 
 export const metadata: Metadata = {
   title: 'Rewards: we reward you with food, not points',
-  description: `Complete ${N} orders of ${naira(MIN)} or more within ${D} days and get one item free on your ${R}th Vorapicks order. A recurring reward, not a one-off.`,
+  description: `Complete ${N} orders of ${naira(MIN)} or more within ${D} days and get a reward discount on your ${R}th Vorapicks order. A recurring reward, not a one-off.`,
   alternates: { canonical: '/rewards' },
 }
 
 const STEPS = [
   { title: 'Order as usual', text: `Every completed order with a subtotal of ${naira(MIN)} or more counts towards your reward.` },
   { title: `Complete ${N} orders`, text: `Reach ${N} qualifying orders within your ${D}-day reward campaign.` },
-  { title: 'Get an item free', text: `Your ${R}th order, of ${naira(MIN)} or more, includes one item free. You pay for the rest of the order and the delivery and service fees.` },
+  { title: 'Get money off', text: `Your ${R}th order, of ${naira(MIN)} or more, gets a reward discount off the items, paid by Vorapicks. You pay the delivery and service fees.` },
 ]
 
 export default function RewardsPage() {
@@ -32,7 +32,7 @@ export default function RewardsPage() {
       <section className="bg-vp-cream py-20 sm:py-28">
         <Container>
           <div className="vp-reveal">
-            <SectionHeading eyebrow="How it works" title="Three steps to a free item, again and again." />
+            <SectionHeading eyebrow="How it works" title="Three steps to a reward, again and again." />
           </div>
           <div className="mt-12">
             <StepsList steps={STEPS} />
@@ -55,9 +55,9 @@ export default function RewardsPage() {
             </li>
             <li>Only one qualifying order per customer per day counts towards a campaign.</li>
             <li>
-              When you complete {N} qualifying orders within one campaign, you earn a reward: one item free, worth up to {naira(MAX)}, on an order with a
-              subtotal of at least {naira(MIN)}. If the item costs more, you pay the difference. The rest of the order, delivery fees and service fees
-              remain payable on the reward order. The reward order does not count towards a new campaign.
+              When you complete {N} qualifying orders within one campaign, you earn a reward: a discount of {naira(MAX)} off the items on an order with a
+              subtotal of at least {naira(MIN)}. The discount comes off the items only; delivery fees and service fees remain payable on the reward
+              order. The reward order does not count towards a new campaign.
             </li>
             <li>The reward must be used within {V} days of earning it. It cannot be exchanged for cash, transferred to another person, or combined with other offers unless the app says so.</li>
             <li>

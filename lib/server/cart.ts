@@ -169,23 +169,20 @@ export async function priceGroups(groups: CartGroup[], to: LatLng | null, promoC
 
   let discountLeft = promo.discountKobo
 
-  // The reward makes one item free: the single unit closest to (but not over)
-  // the reward's value, or the most expensive one capped at that value.
-  let reward: { id: string; storeId: string; productId: string; kobo: number } | null = null
+  // The reward is a discount of its value (rewardMaxKobo) off the items of the
+  // next order, on the shop with the biggest subtotal. Delivery and service
+  // fees are still paid; Vorapicks tops the seller up for the discount.
+  let reward: { id: string; storeId: string; productId: string | null; kobo: number } | null = null
   if (options.reward) {
     const r = options.reward
     if (subtotal - promo.discountKobo < r.minOrderKobo) {
       if (options.strict) {
-        const message = `Your free item can be used on orders of ₦${(r.minOrderKobo / 100).toLocaleString('en-NG')} or more`
+        const message = `Your reward discount can be used on orders of ₦${(r.minOrderKobo / 100).toLocaleString('en-NG')} or more`
         throw new ApiError('validation_failed', message, { useReward: message })
       }
     } else {
-      for (const g of groups) {
-        for (const l of g.lines.filter((x) => x.available && x.quantity > 0)) {
-          const kobo = Math.min(l.priceKobo, r.maxKobo)
-          if (!reward || kobo > reward.kobo) reward = { id: r.id, storeId: g.store.id, productId: l.productId, kobo }
-        }
-      }
+      const biggest = groups.filter((g) => g.subtotalKobo > 0).sort((x, y) => y.subtotalKobo - x.subtotalKobo)[0]
+      if (biggest) reward = { id: r.id, storeId: biggest.store.id, productId: null, kobo: r.maxKobo }
     }
   }
   const drafts: OrderDraft[] = groups.map((g, index) => {

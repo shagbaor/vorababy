@@ -11,7 +11,7 @@ import { getSettings, type Settings } from '@/lib/server/settings'
 //   fees) of at least rewardMinOrderKobo earns one point. Orders that used a
 //   reward earn none, and only one order a day counts (Lagos time).
 // - A campaign starts with the first point and lasts rewardWindowDays. When it
-//   reaches rewardPointsNeeded points the buyer earns a reward (one free item
+//   reaches rewardPointsNeeded points the buyer earns a reward (a discount
 //   worth up to rewardMaxKobo) and the next point starts a new campaign. A
 //   campaign that runs out of time without a reward starts over.
 // - A reward is used by an order (orders/{id}.rewardId) unless that order is
@@ -162,9 +162,9 @@ export async function announceProgress(uid: string, orderId: string) {
     const newReward = r.rewards.find((x) => x.id === `RWD-${orderId}`)
     const naira = (k: number) => `₦${(k / 100).toLocaleString('en-NG')}`
     if (newReward) {
-      await notify(uid, 'reward', 'You earned a free item!', `Your next order of ${naira(r.settings.rewardMinOrderKobo)} or more can include one item free, on us.`, { rewardId: newReward.id })
+      await notify(uid, 'reward', 'You earned a reward!', `You get ${naira(r.settings.rewardMaxKobo)} off your next order of ${naira(r.settings.rewardMinOrderKobo)} or more. Vorapicks pays the discount; you only pay the delivery fee.`, { rewardId: newReward.id })
     } else if (r.counted.has(orderId) && r.points > 0) {
-      await notify(uid, 'reward', `${r.points} of ${r.settings.rewardPointsNeeded} reward points`, `${r.settings.rewardPointsNeeded - r.points} more orders of ${naira(r.settings.rewardMinOrderKobo)} or more to earn a free item.`, { orderId })
+      await notify(uid, 'reward', `${r.points} of ${r.settings.rewardPointsNeeded} reward points`, `${r.settings.rewardPointsNeeded - r.points} more orders of ${naira(r.settings.rewardMinOrderKobo)} or more to earn a reward discount.`, { orderId })
     }
   } catch (error) {
     console.error('Rewards progress', uid, orderId, error)

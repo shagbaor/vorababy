@@ -238,7 +238,7 @@ export async function settleRewardTopUp(reference: string, outcome: 'success' | 
     return { ...t, paid } as FirebaseFirestore.DocumentData & { paid: boolean }
   })
   if (done?.paid) {
-    await notify(done.sellerId, 'payout', 'Reward order paid', `₦${(done.amountKobo / 100).toLocaleString()} for ${done.orderId} (a customer's free item, paid by Vorapicks) was sent to ${done.account.bankName} ••${done.account.accountNumberLast4}.`, { orderId: done.orderId })
+    await notify(done.sellerId, 'payout', 'Reward order paid', `₦${(done.amountKobo / 100).toLocaleString()} for ${done.orderId} (a customer's reward discount, paid by Vorapicks) was sent to ${done.account.bankName} ••${done.account.accountNumberLast4}.`, { orderId: done.orderId })
   }
 }
 
