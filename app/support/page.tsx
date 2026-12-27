@@ -21,7 +21,7 @@ const FAQS = [
   { q: 'What is the handoff code?', a: 'Each order has a 4-digit code. When your order arrives, enter the code in the app to confirm delivery.' },
   { q: 'Something is wrong with my order. What do I do?', a: 'Open the order in the app and tap “Report a problem”. Add photos if you can. We aim to resolve cases within 72 hours, and refunds go back to the card or account you paid with.' },
   { q: 'Can I cancel an order?', a: 'You can cancel in the app before the merchant accepts it, for a full refund. After that, contact support as soon as possible.' },
-  { q: 'How do I delete my account?', a: 'Email admin@vorapicks.com from the email address or phone number on your account and we will delete it. You must have no orders in progress.' },
+  { q: 'How do I delete my account?', a: 'In the app, go to Profile → Settings → Delete account. Or email admin@vorapicks.com from the email address or phone number on your account. You must have no orders in progress. Full details: vorapicks.com/delete-account.' },
 ]
 
 const LINKS_LIST = [

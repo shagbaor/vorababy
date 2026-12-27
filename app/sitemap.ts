@@ -15,6 +15,7 @@ const PAGES: [string, number][] = [
   ['/contact', 0.6],
   ['/legal/terms', 0.3],
   ['/legal/privacy', 0.3],
+  ['/delete-account', 0.3],
   ['/legal/payments', 0.3],
   ['/legal/returns-refunds', 0.3],
   ['/legal/delivery', 0.3],
